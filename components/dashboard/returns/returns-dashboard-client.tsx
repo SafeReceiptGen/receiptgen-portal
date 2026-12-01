@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { returnsApi } from "@/lib/api";
 import {
@@ -221,53 +227,122 @@ function evidenceCapturedAt(photo: {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function EvidenceGrid({
-  photos,
+function DetailField({
+  label,
+  children,
 }: {
-  photos: {
-    id: string;
-    url: string;
-    capturedAt?: string | null;
-    createdAt?: string | null;
-  }[];
+  label: string;
+  children: ReactNode;
 }) {
+  return (
+    <div className="grid gap-1 border-t px-3 py-3 first:border-t-0 sm:grid-cols-[9.5rem_1fr] sm:items-start sm:gap-3">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+function ItemEvidence({
+  photos,
+  customer,
+  returnRequestId,
+  onPreviewPhoto,
+}: {
+  photos: RetailerReturnBundle["photos"];
+  customer: {
+    name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  } | null;
+  returnRequestId: string;
+  onPreviewPhoto: (url: string) => void;
+}) {
+  const accountLines = [
+    customer?.name?.trim(),
+    customer?.email?.trim(),
+    customer?.phone?.trim(),
+  ].filter((line): line is string => Boolean(line));
+
   if (!photos.length) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-10 text-muted-foreground">
         <ImageIcon className="mb-2 size-8 opacity-50" />
-        <p className="text-sm">No photos or videos uploaded</p>
+        <p className="text-sm">No condition photo was submitted</p>
       </div>
     );
   }
 
+  const ordered = [...photos].sort((a, b) => a.sortOrder - b.sortOrder);
+
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {photos.map((p) => {
-        const capturedAt = evidenceCapturedAt(p);
+    <div className="space-y-3">
+      {ordered.map((photo) => {
+        const capturedAt = evidenceCapturedAt(photo);
+        const isVideo = isVideoEvidenceUrl(photo.url);
         return (
           <div
-            key={p.id}
+            key={photo.id}
             className="overflow-hidden rounded-xl border bg-muted/30"
           >
-            {isVideoEvidenceUrl(p.url) ? (
+            <div className="border-b px-3 py-2">
+              <p className="text-sm font-medium">
+                Customer Submitted Condition Photo
+              </p>
+            </div>
+            {isVideo ? (
               <video
-                src={p.url}
+                src={photo.url}
                 controls
-                className="max-h-56 w-full object-contain"
+                className="max-h-72 w-full bg-black/5 object-contain"
               />
             ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={p.url}
-                alt="Return evidence"
-                className="max-h-56 w-full object-contain"
-              />
+              <button
+                type="button"
+                className="block w-full cursor-zoom-in"
+                onClick={() => onPreviewPhoto(photo.url)}
+                aria-label="View full size condition photo"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photo.url}
+                  alt="Customer submitted condition photo"
+                  className="max-h-72 w-full object-contain"
+                />
+              </button>
             )}
-            {capturedAt ? (
-              <p className="px-3 py-2 text-xs text-muted-foreground">
-                Captured {format(capturedAt, "PPp")}
+            <div className="space-y-2 px-3 py-3 text-xs">
+              <p className="font-semibold uppercase tracking-wide text-muted-foreground">
+                Captured
               </p>
-            ) : null}
+              <dl className="space-y-2">
+                <div>
+                  <dt className="text-muted-foreground">Date/time</dt>
+                  <dd className="mt-0.5 text-sm text-foreground">
+                    {capturedAt ? format(capturedAt, "PPpp") : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Customer account</dt>
+                  <dd className="mt-0.5 text-sm text-foreground">
+                    {accountLines.length > 0 ? (
+                      accountLines.map((line, index) => (
+                        <span key={`${index}-${line}`} className="block break-all">
+                          {line}
+                        </span>
+                      ))
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Return request ID</dt>
+                  <dd className="mt-0.5 break-all font-mono text-sm text-foreground">
+                    {returnRequestId || "—"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
           </div>
         );
       })}
@@ -277,8 +352,10 @@ function EvidenceGrid({
 
 function ReturnDetailBody({
   bundle,
+  onPreviewPhoto,
 }: {
   bundle: RetailerReturnBundle;
+  onPreviewPhoto: (url: string) => void;
 }) {
   const rr = bundle.returnRequest as Record<string, unknown>;
   const receipt = bundle.receipt as Record<string, unknown>;
@@ -286,7 +363,15 @@ function ReturnDetailBody({
   const customer = bundle.customer as {
     name?: string | null;
     email?: string | null;
+    phone?: string | null;
   } | null;
+  const receiptNumber = String(receipt.receiptNumber ?? "").trim();
+  const purchaseDate = parseDate(receipt.date);
+  const returnRequestId = String(rr.id ?? "").trim();
+  const customerName = customer?.name?.trim() || "";
+  const customerEmail = customer?.email?.trim() || "";
+  const customerPhone = customer?.phone?.trim() || "";
+  const hasCustomer = Boolean(customerName || customerEmail || customerPhone);
 
   const method = rr.logisticsMethod as
     | "home_pickup"
@@ -383,91 +468,120 @@ function ReturnDetailBody({
       ? `${phoneCountry} ${phone}`
       : phone || phoneCountry || "";
 
+  const reasonLabel = (REASON_LABELS[reasonCode] ?? reasonCode) || "—";
+  const customerNote = String(rr.description ?? "").trim();
+
   return (
     <div className="space-y-6 px-4 pb-8">
-      <div className="grid gap-3 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-muted-foreground">Status</span>
-          <Badge variant="secondary">
-            {formatStatusLabel(String(rr.status ?? ""), refundTypeKey)}
-          </Badge>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-          <span className="text-muted-foreground">Submitted</span>
-          <div className="text-right text-sm">
-            {created ? (
+      <section className="space-y-2">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Return Details
+        </h4>
+        <dl className="rounded-lg border text-sm">
+          <DetailField label="Receipt #">
+            <span className="font-mono">
+              {receiptNumber || "—"}
+            </span>
+          </DetailField>
+          <DetailField label="Customer">
+            {hasCustomer ? (
               <>
-                <span className="block">
-                  {formatDistanceToNow(created, { addSuffix: true })}
-                </span>
+                {customerName ? (
+                  <span className="block font-medium">{customerName}</span>
+                ) : null}
+                {customerEmail ? (
+                  <span className="block break-all text-muted-foreground">
+                    {customerEmail}
+                  </span>
+                ) : null}
+                {customerPhone ? (
+                  <span className="block text-muted-foreground">
+                    {customerPhone}
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              "—"
+            )}
+          </DetailField>
+          <DetailField label="Purchase date">
+            {purchaseDate ? (
+              <>
+                <span className="block">{format(purchaseDate, "PPP")}</span>
                 <span className="text-xs text-muted-foreground">
-                  {format(created, "PPpp")}
+                  {format(purchaseDate, "p")}
                 </span>
               </>
             ) : (
               "—"
             )}
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-lg border p-3 text-sm">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Customer
-        </p>
-        <p className="mt-1 font-medium">
-          {customer?.name?.trim() || "—"}
-        </p>
-        <p className="text-muted-foreground">
-          {customer?.email?.trim() || "—"}
-        </p>
-      </div>
-
-      <div className="rounded-lg border p-3 text-sm">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Reason
-        </p>
-        <p className="mt-1">
-          {(REASON_LABELS[reasonCode] ?? reasonCode) || "—"}
-        </p>
-        {(rr.description as string | undefined)?.trim() ? (
-          <div className="mt-3 border-t pt-3">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Customer note
-            </p>
-            <p className="mt-1">{String(rr.description)}</p>
-          </div>
-        ) : null}
-      </div>
-
-      <div>
-        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Items
-        </h4>
-        <ul className="divide-y rounded-lg border">
-          {bundle.items.map(({ lineItem, returnItem }) => {
-            const li = lineItem as Record<string, unknown>;
-            const qty = (returnItem as { quantityReturned?: number })
-              .quantityReturned;
-            const unit = parseFloat(String(li.unitPrice ?? "0"));
-            const name = String(li.name ?? "Item");
-            return (
-              <li
-                key={String((returnItem as { id?: string }).id ?? name)}
-                className="flex justify-between gap-4 px-3 py-2 text-sm"
-              >
-                <span className="min-w-0 flex-1 truncate">{name}</span>
-                <span className="shrink-0 text-muted-foreground">
-                  ×{qty}{" "}
-                  <span className="text-foreground">
-                    {formatCurrency(unit * (qty ?? 1), currency)}
-                  </span>
+          </DetailField>
+          <DetailField label="Items">
+            {bundle.items.length > 0 ? (
+              <ul className="divide-y rounded-md border">
+                {bundle.items.map(({ lineItem, returnItem }) => {
+                  const li = lineItem as Record<string, unknown>;
+                  const qty = (returnItem as { quantityReturned?: number })
+                    .quantityReturned;
+                  const unit = parseFloat(String(li.unitPrice ?? "0"));
+                  const name = String(li.name ?? "Item");
+                  return (
+                    <li
+                      key={String((returnItem as { id?: string }).id ?? name)}
+                      className="flex justify-between gap-4 px-3 py-2"
+                    >
+                      <span className="min-w-0 flex-1">{name}</span>
+                      <span className="shrink-0 text-muted-foreground">
+                        ×{qty}{" "}
+                        <span className="text-foreground">
+                          {formatCurrency(unit * (qty ?? 1), currency)}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              "—"
+            )}
+          </DetailField>
+          <DetailField label="Return reason">
+            <span className="block">{reasonLabel}</span>
+            {customerNote ? (
+              <span className="mt-2 block border-t pt-2">
+                <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Customer note
                 </span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+                <span className="mt-1 block">{customerNote}</span>
+              </span>
+            ) : null}
+          </DetailField>
+          <DetailField label="Return request date">
+            {created ? (
+              <>
+                <span className="block">{format(created, "PPpp")}</span>
+                <span className="text-xs text-muted-foreground">
+                  {formatDistanceToNow(created, { addSuffix: true })}
+                </span>
+              </>
+            ) : (
+              "—"
+            )}
+          </DetailField>
+        </dl>
+      </section>
+
+      <section className="space-y-2">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Item Evidence
+        </h4>
+        <ItemEvidence
+          photos={bundle.photos}
+          customer={customer}
+          returnRequestId={returnRequestId}
+          onPreviewPhoto={onPreviewPhoto}
+        />
+      </section>
 
       <div className="space-y-3 rounded-lg border p-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
@@ -643,13 +757,6 @@ function ReturnDetailBody({
           </ul>
         </div>
       ) : null}
-
-      <div>
-        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Photo / video evidence
-        </h4>
-        <EvidenceGrid photos={bundle.photos} />
-      </div>
     </div>
   );
 }
@@ -663,6 +770,9 @@ export function ReturnsDashboardClient() {
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetReturnId, setSheetReturnId] = useState<string | null>(null);
+  const [evidencePreviewUrl, setEvidencePreviewUrl] = useState<string | null>(
+    null,
+  );
 
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
@@ -890,9 +1000,11 @@ export function ReturnsDashboardClient() {
       <Sheet
         open={sheetOpen}
         onOpenChange={(open) => {
+          if (!open && evidencePreviewUrl != null) return;
           setSheetOpen(open);
           if (!open) {
             setSheetReturnId(null);
+            setEvidencePreviewUrl(null);
             setApproveOpen(false);
             setRejectOpen(false);
             setRejectReason("");
@@ -927,15 +1039,32 @@ export function ReturnsDashboardClient() {
           {bundle && !detailQuery.isLoading && (
             <>
               <div className="border-b px-4 pb-4">
-                <p className="font-mono text-lg font-semibold">
-                  {(bundle.returnRequest as { returnNumber?: string })
-                    .returnNumber ?? "—"}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {(bundle.store as { name?: string }).name ?? ""}
-                </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-lg font-semibold">
+                      {(bundle.returnRequest as { returnNumber?: string })
+                        .returnNumber ?? "—"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {(bundle.store as { name?: string }).name ?? ""}
+                    </p>
+                  </div>
+                  <Badge variant="secondary" className="shrink-0">
+                    {formatStatusLabel(
+                      String(
+                        (bundle.returnRequest as { status?: string }).status ??
+                          "",
+                      ),
+                      (bundle.returnRequest as { refundType?: string })
+                        .refundType,
+                    )}
+                  </Badge>
+                </div>
               </div>
-              <ReturnDetailBody bundle={bundle} />
+              <ReturnDetailBody
+                bundle={bundle}
+                onPreviewPhoto={setEvidencePreviewUrl}
+              />
               <div className="mt-auto flex flex-col gap-2 border-t p-4 sm:flex-row sm:flex-wrap">
                 {canApproveReject && sheetReturnId && (
                   <>
@@ -986,6 +1115,30 @@ export function ReturnsDashboardClient() {
           )}
         </SheetContent>
       </Sheet>
+
+      <Dialog
+        open={evidencePreviewUrl != null}
+        onOpenChange={(open) => {
+          if (!open) setEvidencePreviewUrl(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-3xl" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>Customer Submitted Condition Photo</DialogTitle>
+            <DialogDescription>
+              Full-size preview of the photo submitted with this return.
+            </DialogDescription>
+          </DialogHeader>
+          {evidencePreviewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={evidencePreviewUrl}
+              alt="Customer submitted condition photo"
+              className="max-h-[70vh] w-full object-contain"
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
         <DialogContent showCloseButton>
