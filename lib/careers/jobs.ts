@@ -16,7 +16,7 @@ export type Job = {
 
 export const CAREERS_EMAIL = "jobs@getsafereceipts.com";
 
-/** Add openings here. An empty array shows the empty-state copy on /careers. */
+/** Add openings here. They render under Open roles on /careers. */
 export const jobs: Job[] = [
  
 ];
