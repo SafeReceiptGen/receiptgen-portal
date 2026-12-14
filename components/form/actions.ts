@@ -123,6 +123,7 @@ const receiptSchema = z
     returnCondition: z.string().optional().default(""),
     refundType: z.string().optional().default(""),
     redeemRewards: z.boolean().optional(),
+    includeGiftReceipt: z.boolean().optional(),
     loyaltyDiscount: z.number().min(0).optional(),
   })
   .superRefine((data, ctx) => {
@@ -158,6 +159,10 @@ export type ActionState = {
   qrCodeToken?: string;
   /** Full customer-facing verification URL. */
   qrUrl?: string;
+  /** Secret path segment for the gift receipt, when one was issued. */
+  giftQrToken?: string;
+  /** Full gift-receipt URL. */
+  giftUrl?: string;
   errors?: Record<string, string[] | undefined>;
   /** Keep the idempotency key so a retry returns the original receipt. */
   retryable?: boolean;
@@ -172,6 +177,8 @@ type CreateReceiptApiEnvelope = {
     receipt?: {
       id: string;
       qrCodeToken: string;
+      giftQrToken?: string | null;
+      includeGiftReceipt?: boolean;
       receiptNumber: string;
       total?: string;
       loyaltyDiscount?: string;
@@ -262,6 +269,7 @@ export async function generateReceipt(
         customerPhone: result.data.customerPhone,
         marketingText: result.data.marketingText,
         redeemRewards: result.data.redeemRewards === true,
+        includeGiftReceipt: result.data.includeGiftReceipt === true,
         items: result.data.items.map((item) => ({
           name: item.name,
           sku: item.sku,
@@ -293,11 +301,15 @@ export async function generateReceipt(
     const data = raw.data;
     const receipt = data?.receipt;
     const qrCodeToken = receipt?.qrCodeToken;
+    const giftQrToken = receipt?.giftQrToken?.trim() || undefined;
 
     const qrUrl =
       qrCodeToken != null && qrCodeToken.length > 0
         ? `${portalPublicOrigin()}/receipt/${qrCodeToken}`
         : data?.qrUrl?.trim() || undefined;
+    const giftUrl = giftQrToken
+      ? `${portalPublicOrigin()}/receipt/${giftQrToken}`
+      : undefined;
 
     if (!qrUrl) {
       return {
@@ -372,6 +384,8 @@ export async function generateReceipt(
       message: "Receipt generated successfully!",
       qrCodeToken,
       qrUrl,
+      giftQrToken,
+      giftUrl,
     };
   } catch (error) {
     console.error("Receipt generation failed:", error);

@@ -327,6 +327,7 @@ export interface CreateReceiptPayload {
   customerPhone: string;
   marketingText?: string;
   redeemRewards?: boolean;
+  includeGiftReceipt?: boolean;
 }
 
 export interface RedeemOffer {
@@ -353,6 +354,8 @@ export interface CreatedReceipt {
   id: string;
   receiptNumber: string;
   qrCodeToken: string;
+  includeGiftReceipt?: boolean;
+  giftQrToken?: string | null;
   total: string;
   loyaltyDiscount?: string;
   loyalty?: LoyaltySnapshot | null;
@@ -499,6 +502,8 @@ export interface SingleReceipt {
   paymentStatus: ReceiptPaymentStatus;
   marketingText: string | null;
   qrCodeToken: string;
+  includeGiftReceipt?: boolean;
+  giftQrToken?: string | null;
   status: ReceiptLifecycleStatus;
   returnDeadline: string | null;
   createdAt: string;
@@ -1034,7 +1039,36 @@ export interface VerifiedReceiptItem {
   sortOrder: number;
 }
 
+export interface GiftVerifiedReceiptItem {
+  name: string;
+  detail: string | null;
+  quantity: number;
+  sku?: string | null;
+  category?: string | null;
+}
+
+/** Public gift view. Money, payment, customer, and the priced token are omitted. */
+export interface GiftVerifiedReceipt {
+  view: "gift";
+  date: string;
+  status: string;
+  returnDeadline: string | null;
+  receiptNumber: string;
+  /** Per-location / branch name (`stores.name`). */
+  storeName: string;
+  storePhone?: string | null;
+  /** Brand / trading name (`retailers.name`). */
+  retailerName?: string | null;
+  retailerLogoUrl?: string | null;
+  /** Display label such as "Original Packaging". Absent when the store has no policy. */
+  returnCondition?: string | null;
+  items: GiftVerifiedReceiptItem[];
+}
+
 export interface VerifiedReceipt {
+  view?: "original";
+  /** Present when this sale also has a gift receipt. */
+  giftUrl?: string | null;
   id: string;
   date: string;
   total: string;
@@ -1063,7 +1097,9 @@ export interface VerifiedReceipt {
 
 export const verifyApi = {
   getByToken: (token: string) =>
-    request<{ receipt: VerifiedReceipt }>(`/verify/${token}`),
+    request<{ receipt: VerifiedReceipt | GiftVerifiedReceipt }>(
+      `/verify/${token}`,
+    ),
 };
 
 // ─── Reports ─────────────────────────────────────────────────────────────────

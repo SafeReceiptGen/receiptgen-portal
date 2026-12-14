@@ -18,6 +18,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { ReceiptData } from "@/types";
 import { downloadReceiptPdf } from "@/lib/receipt-pdf-download";
+import {
+  downloadGiftReceiptImage,
+  GiftReceiptImageCapture,
+} from "@/components/receipt/gift-receipt-image";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Store, storesApi, SavedProduct } from "@/lib/api";
 import {
@@ -45,6 +49,7 @@ export default function ConversionDialog({
   storeCatalog?: Store["storeCatalog"];
 }) {
   const [copied, setCopied] = React.useState(false);
+  const [giftCopied, setGiftCopied] = React.useState(false);
   const { data: session } = authClient.useSession();
   const router = useRouter();
   const pathname = usePathname();
@@ -184,6 +189,11 @@ export default function ConversionDialog({
   };
 
   const qrCanvasRef = React.useRef<HTMLCanvasElement>(null);
+  const giftQrCanvasRef = React.useRef<HTMLCanvasElement>(null);
+  const giftImageRef = React.useRef<HTMLDivElement>(null);
+  const [giftDownloading, setGiftDownloading] = React.useState<
+    "image" | "pdf" | null
+  >(null);
 
   // Prefer the server-built verification URL; fall back to composing from the bare token.
   const dynamicQrUrl =
@@ -191,6 +201,48 @@ export default function ConversionDialog({
     (qrCodeToken
       ? `${process.env.NEXT_PUBLIC_URL || "http://localhost:3000"}/receipt/${qrCodeToken}`
       : "");
+
+  const giftUrl = receiptData?.giftUrl?.trim() || "";
+  const showGiftShare = receiptData?.includeGiftReceipt === true;
+
+  const copyGiftLink = () => {
+    if (!giftUrl) return;
+    void navigator.clipboard.writeText(giftUrl).then(() => {
+      setGiftCopied(true);
+      setTimeout(() => setGiftCopied(false), 2000);
+    });
+  };
+
+  const handleDownloadGiftPDF = async () => {
+    if (!receiptData || giftDownloading) return;
+    setGiftDownloading("pdf");
+    try {
+      await downloadReceiptPdf(receiptData, {
+        qrDataUrl: giftQrCanvasRef.current?.toDataURL("image/png"),
+        showQr: !!giftUrl,
+        variant: "gift",
+      });
+    } catch (e) {
+      console.error("Failed to generate gift receipt PDF", e);
+    } finally {
+      setGiftDownloading(null);
+    }
+  };
+
+  const handleDownloadGiftImage = async () => {
+    if (!receiptData || !giftImageRef.current || giftDownloading) return;
+    setGiftDownloading("image");
+    try {
+      await downloadGiftReceiptImage(
+        giftImageRef.current,
+        receiptData.receiptNumber,
+      );
+    } catch (e) {
+      console.error("Failed to generate gift receipt image", e);
+    } finally {
+      setGiftDownloading(null);
+    }
+  };
 
   const handleDownloadPDF = async () => {
     if (!receiptData) return;
@@ -246,6 +298,24 @@ export default function ConversionDialog({
             />
           </div>
         )}
+        {giftUrl ? (
+          <div style={{ display: "none" }}>
+            <QRCodeCanvas
+              value={giftUrl}
+              size={160}
+              level="M"
+              fgColor="#18181b"
+              ref={giftQrCanvasRef}
+            />
+          </div>
+        ) : null}
+        {showGiftShare && receiptData ? (
+          <GiftReceiptImageCapture
+            data={receiptData}
+            shareUrl={giftUrl}
+            captureRef={giftImageRef}
+          />
+        ) : null}
 
         {/* Top accent line */}
         <div className="h-px w-full bg-linear-to-r from-transparent via-green-400/60 to-transparent dark:via-green-400/40" />
@@ -315,6 +385,53 @@ export default function ConversionDialog({
             onClick={copyLink}
           />
         </div>
+
+        {showGiftShare ? (
+          <div className="px-6 pb-5">
+            <p className="text-[13px] font-semibold text-slate-900 dark:text-white">
+              Share gift receipt
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-slate-500 dark:text-white/50">
+              {giftUrl
+                ? "Copy a price-free link, or download the gift receipt as an image or PDF."
+                : "Download a price-free image or PDF. A shareable gift link is available after you sign in and generate."}
+            </p>
+            <div className="mt-3 flex gap-2">
+              {giftUrl ? (
+                <button
+                  type="button"
+                  onClick={copyGiftLink}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-[12px] font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white/80"
+                >
+                  {giftCopied ? (
+                    <Check className="size-3.5 text-green-500" />
+                  ) : (
+                    <Copy className="size-3.5" />
+                  )}
+                  {giftCopied ? "Copied" : "Copy link"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void handleDownloadGiftImage()}
+                disabled={giftDownloading !== null}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-[12px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-white/80"
+              >
+                <Download className="size-3.5" />
+                {giftDownloading === "image" ? "Preparing…" : "Image"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDownloadGiftPDF()}
+                disabled={giftDownloading !== null}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-[12px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-white/80"
+              >
+                <Download className="size-3.5" />
+                {giftDownloading === "pdf" ? "Preparing…" : "PDF"}
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {/* Divider */}
         <div className="mx-6 h-px bg-slate-100 dark:bg-white/8" />

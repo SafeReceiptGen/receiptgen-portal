@@ -31,6 +31,8 @@ import Link from "next/link";
 import { Store } from "@/lib/api";
 import { PAYMENT_METHOD_OPTIONS } from "@/lib/payment-methods";
 import { CatalogProductPicker } from "./catalog-product-picker";
+import { GiftReceiptToggle } from "./gift-receipt-toggle";
+import type { ReceiptPriceVariant } from "@/lib/receipt-price-variant";
 import { CategoryCombobox } from "./category-combobox";
 import { categoryOptions as mergeCategoryOptions } from "@/lib/catalog-categories";
 import { returnWindowEnum } from "@/types/enums";
@@ -60,6 +62,8 @@ interface MobileWizardProps {
   guestSaved: boolean;
   userStores: Store[];
   storesLoading: boolean;
+  previewVariant: ReceiptPriceVariant;
+  onPreviewVariantChange: (variant: ReceiptPriceVariant) => void;
 }
 
 const STEPS = [
@@ -107,6 +111,8 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
   guestSaved,
   userStores,
   storesLoading,
+  previewVariant,
+  onPreviewVariantChange,
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
@@ -693,6 +699,13 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
           <div
             className={`space-y-5 ${!isExiting && !isOpening ? "animate-in slide-in-from-right fade-in duration-300" : ""}`}
           >
+            <GiftReceiptToggle
+              checked={data.includeGiftReceipt === true}
+              onCheckedChange={(includeGiftReceipt) =>
+                onChange({ ...data, includeGiftReceipt })
+              }
+            />
+
             {/* ── Saved Products Strip ───────────────────────────────── */}
             {isAuthenticated && data.storeId && (
               <div className="space-y-3">
@@ -1032,6 +1045,8 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <ReceiptPreview
               data={data}
               ref={ref}
+              variant={previewVariant}
+              onVariantChange={onPreviewVariantChange}
               showQr={
                 isAuthenticated &&
                 !!(data.qrCodeToken?.trim() || data.qrUrl?.trim())

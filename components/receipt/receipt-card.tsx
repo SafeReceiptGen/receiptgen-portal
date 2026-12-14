@@ -7,6 +7,7 @@ import {
   getLineItemDiscountTotals,
   isLineItemDiscounted,
 } from "@/lib/discount";
+import { giftReceiptPolicyNote } from "@/lib/gift-receipt";
 import { formatPaymentLedgerDetails } from "@/lib/payment-ledger-display";
 import {
   formatLoyaltyPoints,
@@ -20,6 +21,7 @@ import {
   formatReturnDeadline,
 } from "@/lib/receipt-display-labels";
 import { RECEIPT_LOGO_SLOT_PX } from "@/lib/receipt-logo-display";
+import type { ReceiptPriceVariant } from "@/lib/receipt-price-variant";
 import { shouldShowPaymentHistory } from "@/lib/receipt-payment";
 import { cn } from "@/lib/utils";
 
@@ -28,14 +30,18 @@ export type ReceiptCardProps = {
   /** Optional footer slot (e.g. QR on PNG/preview). Live page omits this. */
   footerSlot?: ReactNode;
   className?: string;
+  /** Gift receipts reuse this layout with prices, payment, and loyalty hidden. */
+  variant?: ReceiptPriceVariant;
 };
 
 function ReceiptLineList({
   items,
   currency,
+  hidePrices = false,
 }: {
   items: ReceiptCardItem[];
   currency: string;
+  hidePrices?: boolean;
 }) {
   return (
     <>
@@ -65,16 +71,22 @@ function ReceiptLineList({
                 <span className="pr-4 font-bold leading-snug text-slate-900">
                   {item.name}
                 </span>
-                <span className="whitespace-nowrap font-bold text-slate-900">
-                  {formatCurrency(item.price * item.quantity, currency)}
-                </span>
+                {hidePrices ? null : (
+                  <span className="whitespace-nowrap font-bold text-slate-900">
+                    {formatCurrency(item.price * item.quantity, currency)}
+                  </span>
+                )}
               </div>
               {item.detail ? (
                 <p className="mt-2 text-xs leading-relaxed text-slate-500">
                   {item.detail}
                 </p>
               ) : null}
-              {discounted ? (
+              {hidePrices ? (
+                <p className="mt-2 text-xs font-medium text-slate-400">
+                  Qty {item.quantity}
+                </p>
+              ) : discounted ? (
                 <div className="mt-2 space-y-2 text-xs text-slate-500">
                   <div>
                     <div className="flex justify-between gap-3">
@@ -135,7 +147,13 @@ function sectionTitle(label: string) {
  * Shared torn-receipt card used by the public receipt page and the builder
  * preview (PNG capture). PDF recreates this layout in react-pdf separately.
  */
-export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) {
+export function ReceiptCard({
+  model,
+  footerSlot,
+  className,
+  variant = "priced",
+}: ReceiptCardProps) {
+  const isGift = variant === "gift";
   const subtotal = model.items.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0,
@@ -144,6 +162,7 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
   const total = Math.max(0, subtotal - loyaltyDiscount);
   const hasPolicy = model.returnWindow !== "No returns";
   const returnDeadlineLabel = formatReturnDeadline(model.returnDeadline);
+  const giftPolicy = isGift ? giftReceiptPolicyNote(model) : null;
   const brandName = model.retailerName.trim() || "Store";
   const location = model.storeLocation?.trim();
   const showLocation = !!location && location !== brandName;
@@ -212,12 +231,17 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
               {model.statusLabel}
             </p>
           ) : null}
-          {model.adjustment ? (
+          {!isGift && model.adjustment ? (
             <p className="mb-2 text-xs text-slate-500">
               Original receipt {model.adjustment.originalReceiptNumber}
             </p>
           ) : null}
 
+          {isGift ? (
+            <p className="mb-5 text-xs font-bold uppercase tracking-wide text-slate-700">
+              Gift receipt
+            </p>
+          ) : (
           <div className="mb-5 flex justify-center">
             <div
               className={cn(
@@ -243,14 +267,16 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
                   paymentStatus === "unpaid" && "text-rose-700",
                 )}
               >
-                {formatReceiptPaymentStatusLabel(paymentStatus)}
-              </span>
-            </div>
+              {formatReceiptPaymentStatusLabel(paymentStatus)}
+            </span>
           </div>
+          </div>
+          )}
 
           <h2 className="text-lg font-bold text-slate-900">
-            Thank you for your purchase!
-            {model.customerName ? `, ${model.customerName}` : ""}!
+            {isGift
+              ? "Enjoy your gift!"
+              : `Thank you for your purchase${model.customerName ? `, ${model.customerName}` : ""}!`}
           </h2>
         </div>
 
@@ -266,7 +292,7 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
         }}
       >
         <div className="mb-10 space-y-8">
-          {model.adjustment ? (
+          {!isGift && model.adjustment ? (
             <>
               {model.adjustment.returned.length > 0 ? (
                 <div className="space-y-2">
@@ -311,10 +337,15 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
               ) : null}
             </>
           ) : (
-            <ReceiptLineList items={model.items} currency={model.currency} />
+            <ReceiptLineList
+              items={model.items}
+              currency={model.currency}
+              hidePrices={isGift}
+            />
           )}
         </div>
 
+        {isGift ? null : (
         <div className="mb-8 space-y-3 rounded-3xl bg-slate-50 px-6 py-6 ring-1 ring-slate-100/80">
           {loyaltyDiscount > 0 ? (
             <>
@@ -382,8 +413,9 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
             </span>
           </div>
         </div>
+        )}
 
-        {model.loyalty ? (
+        {!isGift && model.loyalty ? (
           <div className="mb-8 space-y-3 rounded-3xl bg-slate-50 px-6 py-6 ring-1 ring-slate-100/80">
             {(model.loyalty.pointsRedeemed ?? 0) > 0 ? (
               <>
@@ -429,7 +461,7 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
           </div>
         ) : null}
 
-        {showPaymentHistory ? (
+        {!isGift && showPaymentHistory ? (
           <div className="mb-8 space-y-3">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Payment history
@@ -466,7 +498,16 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
           </div>
         ) : null}
 
-        {hasPolicy ? (
+        {giftPolicy ? (
+          <div className="mb-6 space-y-2 text-sm leading-snug text-slate-600">
+            <p>{giftPolicy.summary}</p>
+            {giftPolicy.condition ? (
+              <p className="font-medium text-slate-900">{giftPolicy.condition}</p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!isGift && hasPolicy ? (
           <div className="mb-6 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
             <div className="mb-2 flex items-center gap-2 text-blue-700">
               <RotateCcw size={16} strokeWidth={2.5} />
@@ -520,7 +561,7 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
               ) : null}
             </div>
           </div>
-        ) : model.marketingText?.trim() ? (
+        ) : !isGift && model.marketingText?.trim() ? (
           <div className="mb-6">
             <p className="text-sm font-semibold leading-snug text-slate-800">
               {model.marketingText.trim()}
