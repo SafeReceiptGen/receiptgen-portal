@@ -10,8 +10,10 @@ import {
   Path,
 } from "@react-pdf/renderer";
 import { format } from "date-fns";
+import type { ReceiptPriceVariant } from "@/lib/receipt-price-variant";
 import { ReceiptData } from "@/types";
 import { formatCurrencyForPdf } from "@/lib/currency";
+import { giftReceiptPolicyNote } from "@/lib/gift-receipt";
 import {
   getLineItemDiscountTotals,
   isLineItemDiscounted,
@@ -134,6 +136,14 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     textTransform: "uppercase",
     letterSpacing: 0.6,
+  },
+  giftLabel: {
+    fontSize: 11,
+    fontWeight: "bold",
+    color: "#0f172a",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+    marginBottom: 8,
   },
   thankYouText: {
     fontSize: 14,
@@ -500,6 +510,7 @@ interface ReceiptPDFProps {
   logoDataUrl?: string;
   logoNaturalWidth?: number;
   logoNaturalHeight?: number;
+  variant?: ReceiptPriceVariant;
 }
 
 export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
@@ -509,7 +520,9 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
   logoDataUrl,
   logoNaturalWidth,
   logoNaturalHeight,
+  variant = "priced",
 }) => {
+  const isGift = variant === "gift";
   const model = receiptDataToCardModel({
     ...data,
     returnDeadline:
@@ -529,6 +542,7 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
   const total = Math.max(0, subtotal - loyaltyDiscount);
   const hasPolicy = model.returnWindow !== "No returns";
   const returnDeadlineLabel = formatReturnDeadline(model.returnDeadline);
+  const giftPolicy = isGift ? giftReceiptPolicyNote(model) : null;
   const brandName = model.retailerName.trim() || "Store";
   const location = model.storeLocation?.trim();
   const showLocation = !!location && location !== brandName;
@@ -598,27 +612,32 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
           {model.statusLabel ? (
             <Text style={styles.statusLabel}>{model.statusLabel}</Text>
           ) : null}
-          {model.adjustment ? (
+          {!isGift && model.adjustment ? (
             <Text style={styles.referenceLine}>
               Original receipt {model.adjustment.originalReceiptNumber}
             </Text>
           ) : null}
-          <View style={[styles.paidPill, { backgroundColor: pill.bg }]}>
-            <View style={[styles.paidDot, { backgroundColor: pill.dot }]} />
-            <Text style={[styles.paidText, { color: pill.text }]}>
-              {formatReceiptPaymentStatusLabel(model.paymentStatus)}
-            </Text>
-          </View>
+          {isGift ? (
+            <Text style={styles.giftLabel}>Gift receipt</Text>
+          ) : (
+            <View style={[styles.paidPill, { backgroundColor: pill.bg }]}>
+              <View style={[styles.paidDot, { backgroundColor: pill.dot }]} />
+              <Text style={[styles.paidText, { color: pill.text }]}>
+                {formatReceiptPaymentStatusLabel(model.paymentStatus)}
+              </Text>
+            </View>
+          )}
           <Text style={styles.thankYouText}>
-            Thank you for your purchase!
-            {model.customerName ? `, ${model.customerName}` : ""}!
+            {isGift
+              ? "Enjoy your gift!"
+              : `Thank you for your purchase${model.customerName ? `, ${model.customerName}` : ""}!`}
           </Text>
         </View>
 
         <View style={styles.dashedLine} />
 
         <View style={styles.itemsContainer}>
-          {model.adjustment && model.adjustment.returned.length > 0 ? (
+          {!isGift && model.adjustment && model.adjustment.returned.length > 0 ? (
             <View>
               <Text style={styles.sectionLabel}>Returned</Text>
               {model.adjustment.returned.map((item) => (
@@ -640,10 +659,10 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
               ))}
             </View>
           ) : null}
-          {model.adjustment && visibleItems.length > 0 ? (
+          {!isGift && model.adjustment && visibleItems.length > 0 ? (
             <Text style={styles.sectionLabel}>Remaining</Text>
           ) : null}
-          {visibleItems.map((item, index) => {
+          {(isGift ? model.items : visibleItems).map((item, index) => {
             const originalPrice = item.originalPrice ?? item.price;
             const discounted = isLineItemDiscounted(originalPrice, item.price);
             const {
@@ -665,17 +684,21 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
                 <View style={styles.itemDetails}>
                   <View style={styles.itemNamePriceContainer}>
                     <Text style={styles.itemName}>{item.name}</Text>
-                    <Text style={styles.itemTotalPrice}>
-                      {formatCurrencyForPdf(
-                        item.price * item.quantity,
-                        model.currency,
-                      )}
-                    </Text>
+                    {isGift ? null : (
+                      <Text style={styles.itemTotalPrice}>
+                        {formatCurrencyForPdf(
+                          item.price * item.quantity,
+                          model.currency,
+                        )}
+                      </Text>
+                    )}
                   </View>
                   {item.detail ? (
                     <Text style={styles.itemDetailText}>{item.detail}</Text>
                   ) : null}
-                  {discounted ? (
+                  {isGift ? (
+                    <Text style={styles.itemQtyPrice}>Qty {item.quantity}</Text>
+                  ) : discounted ? (
                     <View>
                       <View style={styles.discountBlock}>
                         <View style={styles.discountRow}>
@@ -729,7 +752,7 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
               </View>
             );
           })}
-          {replacementItems.length > 0 ? (
+          {!isGift && replacementItems.length > 0 ? (
             <View>
               <Text style={styles.sectionLabel}>Replacement</Text>
               {replacementItems.map((item) => (
@@ -755,6 +778,7 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
           ) : null}
         </View>
 
+        {isGift ? null : (
         <View style={styles.totalsBox} wrap={false}>
           {loyaltyDiscount > 0 ? (
             <>
@@ -825,8 +849,9 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
             </Text>
           </View>
         </View>
+        )}
 
-        {model.loyalty ? (
+        {!isGift && model.loyalty ? (
           <View style={styles.totalsBox} wrap={false}>
             {(model.loyalty.pointsRedeemed ?? 0) > 0 ? (
               <>
@@ -868,7 +893,7 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
           </View>
         ) : null}
 
-        {showPaymentHistory ? (
+        {!isGift && showPaymentHistory ? (
           <View style={styles.ledgerSection} wrap={false}>
             <Text style={styles.ledgerTitle}>Payment history</Text>
             {model.payments.map((payment) => (
@@ -898,7 +923,18 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
           </View>
         ) : null}
 
-        {hasPolicy ? (
+        {giftPolicy ? (
+          <View style={{ marginBottom: 18 }}>
+            <Text style={styles.policyBody}>{giftPolicy.summary}</Text>
+            {giftPolicy.condition ? (
+              <Text style={[styles.policyBody, { marginTop: 6 }]}>
+                {giftPolicy.condition}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {!isGift && hasPolicy ? (
           <View style={styles.policyBox} wrap={false}>
             <View style={styles.policyHeader}>
               <RotateCcwIcon />
@@ -939,7 +975,7 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
               </Text>
             ) : null}
           </View>
-        ) : model.marketingText?.trim() ? (
+        ) : !isGift && model.marketingText?.trim() ? (
           <Text style={[styles.policyBody, { marginBottom: 18 }]}>
             {model.marketingText.trim()}
           </Text>
@@ -951,7 +987,9 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
             {showQr && qrDataUrl ? (
               <>
                 <Text style={styles.scanText}>
-                  Scan to view receipt or start a return
+                  {isGift
+                    ? "Scan to view gift receipt"
+                    : "Scan to view receipt or start a return"}
                 </Text>
                 <Image src={qrDataUrl} style={styles.qrContainer} />
               </>

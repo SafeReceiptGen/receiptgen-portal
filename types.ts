@@ -88,6 +88,12 @@ export interface ReceiptData {
   } | null;
   /** Checkout flag sent to createReceipt. */
   redeemRewards?: boolean;
+  /** When true, generate also issues a price-free gift link. Default off. */
+  includeGiftReceipt?: boolean;
+  /** Secret path segment for the gift receipt. Set after a signed-in generate. */
+  giftQrToken?: string;
+  /** Customer-facing gift receipt URL. */
+  giftUrl?: string;
   /** Applied loyalty discount on the draft or issued receipt. */
   loyaltyDiscount?: number;
   /** Present on issued receipts that are, or were adjusted by, a return or exchange. */
@@ -121,6 +127,7 @@ export const INITIAL_RECEIPT_DATA: ReceiptData = {
   logoUrl: "",
   qrCodeToken: "",
   qrUrl: "",
+  includeGiftReceipt: false,
   customerName: "",
   customerPhone: "",
   returnWindow: "7 days",

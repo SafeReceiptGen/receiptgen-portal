@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { format } from "date-fns";
 import type { ReceiptForReturn } from "@/types/returns";
 import { ReceiptCard } from "@/components/receipt/receipt-card";
@@ -20,9 +21,12 @@ import {
 
 type PublicReceiptViewProps = {
   receipt: ReceiptForReturn;
+  /** Priced-receipt holders can forward this without opening the gift page. */
+  giftUrl?: string | null;
 };
 
-export function PublicReceiptView({ receipt }: PublicReceiptViewProps) {
+export function PublicReceiptView({ receipt, giftUrl }: PublicReceiptViewProps) {
+  const [giftCopied, setGiftCopied] = useState(false);
   const documents = useMemo(
     () => documentsFromReceiptForReturn(receipt),
     [receipt],
@@ -53,8 +57,40 @@ export function PublicReceiptView({ receipt }: PublicReceiptViewProps) {
     receipt.paymentStatus !== "paid_in_full";
   const payments = receipt.payments ?? [];
 
+  const copyGiftLink = () => {
+    if (!giftUrl) return;
+    void navigator.clipboard.writeText(giftUrl).then(() => {
+      setGiftCopied(true);
+      setTimeout(() => setGiftCopied(false), 2000);
+    });
+  };
+
   return (
     <div className="space-y-4">
+      {giftUrl ? (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-white/5">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              Share gift receipt
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">
+              A price-free link for the person receiving the gift.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={copyGiftLink}
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 dark:border-white/10 dark:text-white"
+          >
+            {giftCopied ? (
+              <Check size={14} className="text-emerald-600" />
+            ) : (
+              <Copy size={14} />
+            )}
+            {giftCopied ? "Copied" : "Copy link"}
+          </button>
+        </div>
+      ) : null}
       <ReceiptDocumentsSwitcher
         documents={documents}
         value={selectedKind}

@@ -36,6 +36,7 @@ import Link from "next/link";
 import { Store } from "@/lib/api";
 import { PAYMENT_METHOD_OPTIONS } from "@/lib/payment-methods";
 import { CatalogProductPicker } from "./catalog-product-picker";
+import { GiftReceiptToggle } from "./gift-receipt-toggle";
 import { CategoryCombobox } from "./category-combobox";
 import { categoryOptions as mergeCategoryOptions } from "@/lib/catalog-categories";
 import { DISCOUNT_REASONS, type DiscountReason } from "@/lib/discount";
@@ -736,6 +737,13 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                 <div className="border-b border-slate-100 dark:border-white/8" />
               </div>
             )}
+
+            <GiftReceiptToggle
+              checked={data.includeGiftReceipt === true}
+              onCheckedChange={(includeGiftReceipt) =>
+                onChange({ ...data, includeGiftReceipt })
+              }
+            />
 
             {/* ── Header ──────────────────────────────────────────────── */}
             <div className="flex items-center justify-between">
