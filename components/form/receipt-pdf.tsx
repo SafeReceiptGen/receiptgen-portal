@@ -610,8 +610,7 @@ export const ReceiptPDF: React.FC<ReceiptPDFProps> = ({
             </Text>
           </View>
           <Text style={styles.thankYouText}>
-            Thank you for your purchase!
-            {model.customerName ? `, ${model.customerName}` : ""}!
+            {`Thank you for your purchase${model.customerName ? `, ${model.customerName}` : ""}!`}
           </Text>
         </View>
 

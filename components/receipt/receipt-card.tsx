@@ -249,8 +249,7 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
           </div>
 
           <h2 className="text-lg font-bold text-slate-900">
-            Thank you for your purchase!
-            {model.customerName ? `, ${model.customerName}` : ""}!
+            {`Thank you for your purchase${model.customerName ? `, ${model.customerName}` : ""}!`}
           </h2>
         </div>
 
