@@ -3,8 +3,6 @@ import { ReceiptPDF } from "@/components/form/receipt-pdf";
 import { fetchReceiptLogoForPdf } from "@/lib/receipt-logo-pdf";
 import type { Retailer, SingleReceipt } from "@/lib/api";
 import type { DiscountReason } from "@/lib/discount";
-import { portalPublicOrigin } from "@/lib/portal-public-url";
-import type { ReceiptPriceVariant } from "@/lib/receipt-price-variant";
 import type { ReceiptData } from "@/types";
 import {
   applyDocumentKindToReceiptData,
@@ -12,16 +10,12 @@ import {
   type ReceiptDocumentKind,
 } from "@/lib/receipt-documents";
 
-export type { ReceiptPriceVariant } from "@/lib/receipt-price-variant";
-
 export type DownloadReceiptPdfOptions = {
   qrDataUrl?: string;
   showQr: boolean;
   filename?: string;
   /** Document presentation for installment receipts. Defaults to standard/live. */
   documentKind?: ReceiptDocumentKind;
-  /** Gift PDFs omit prices, payment, and loyalty. */
-  variant?: ReceiptPriceVariant;
 };
 
 /**
@@ -33,9 +27,7 @@ export async function downloadReceiptPdf(
   opts: DownloadReceiptPdfOptions,
 ): Promise<void> {
   const documentKind = opts.documentKind ?? "standard";
-  const variant = opts.variant ?? "priced";
-  const pdfData =
-    variant === "gift" ? data : applyDocumentKindToReceiptData(data, documentKind);
+  const pdfData = applyDocumentKindToReceiptData(data, documentKind);
 
   let logoDataUrl: string | undefined;
   let logoWidthPt: number | undefined;
@@ -58,19 +50,15 @@ export async function downloadReceiptPdf(
       logoDataUrl={logoDataUrl}
       logoNaturalWidth={logoWidthPt}
       logoNaturalHeight={logoHeightPt}
-      variant={variant}
     />,
   ).toBlob();
 
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = objectUrl;
-  const giftFilename = `GiftReceipt-${pdfData.receiptNumber || "receipt"}.pdf`;
   link.download =
     opts.filename ??
-    (variant === "gift"
-      ? giftFilename
-      : receiptDocumentFilename(pdfData.receiptNumber || "receipt", documentKind));
+    receiptDocumentFilename(pdfData.receiptNumber || "receipt", documentKind);
   link.click();
   URL.revokeObjectURL(objectUrl);
 }
@@ -218,12 +206,6 @@ export function mapSingleReceiptToReceiptData(
     logoUrl: receipt.retailerLogoUrl?.trim() ?? "",
     qrCodeToken: receipt.qrCodeToken,
     qrUrl,
-    includeGiftReceipt: receipt.includeGiftReceipt === true,
-    giftQrToken: receipt.giftQrToken ?? undefined,
-    giftUrl:
-      receipt.includeGiftReceipt && receipt.giftQrToken
-        ? `${portalPublicOrigin()}/receipt/${receipt.giftQrToken}`
-        : undefined,
     customerName: receipt.customer?.name ?? "",
     // Receipt documents do not show the customer phone.
     customerPhone: "",
