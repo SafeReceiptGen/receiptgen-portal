@@ -20,7 +20,6 @@ import { generateReceipt, ActionState } from "./actions";
 import { draftPayableTotal } from "@/lib/loyalty-redeem";
 import { useStores } from "@/hooks/use-stores";
 import { trackCtaClick } from "@/lib/analytics";
-import type { ReceiptPriceVariant } from "@/lib/receipt-price-variant";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -79,8 +78,6 @@ export default function ReceiptFormScreen({
 }) {
   const [data, setData] = useState<ReceiptData>(INITIAL_RECEIPT_DATA);
   const [showConversionDialog, setShowConversionDialog] = useState(false);
-  const [previewVariant, setPreviewVariant] =
-    useState<ReceiptPriceVariant>("priced");
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string>("");
   const [guestSaved, setGuestSaved] = useState(false);
   const receiptRef = useRef<HTMLDivElement>(null);
@@ -136,7 +133,6 @@ export default function ReceiptFormScreen({
   const beginGenerate = () => {
     ensureReceiptKey();
     setGenerateLocked(true);
-    setPreviewVariant("priced");
   };
 
   // ── Server action (authenticated only) ──────────────────────────────────
@@ -150,19 +146,14 @@ export default function ReceiptFormScreen({
   );
   const generating = pending || generateLocked;
 
-  const shownPreviewVariant: ReceiptPriceVariant =
-    data.includeGiftReceipt && previewVariant === "gift" ? "gift" : "priced";
-
-  // When server action succeeds: update qr fields then capture the priced receipt.
+  // When server action succeeds: update qr fields then capture
   useEffect(() => {
     if (state.success) {
-      if (state.qrCodeToken || state.qrUrl || state.giftUrl) {
+      if (state.qrCodeToken || state.qrUrl) {
         setData((prev) => ({
           ...prev,
           qrCodeToken: state.qrCodeToken ?? prev.qrCodeToken,
           qrUrl: state.qrUrl ?? prev.qrUrl,
-          giftQrToken: state.giftQrToken ?? prev.giftQrToken,
-          giftUrl: state.giftUrl ?? prev.giftUrl,
         }));
       }
       // Wait a frame after state flush so the preview QR is painted before capture.
@@ -335,8 +326,6 @@ export default function ReceiptFormScreen({
             guestSaved={guestSaved}
             userStores={stores}
             storesLoading={storesLoading}
-            previewVariant={shownPreviewVariant}
-            onPreviewVariantChange={setPreviewVariant}
           />
 
           {/* ── Desktop layout ── */}
@@ -414,8 +403,6 @@ export default function ReceiptFormScreen({
                   <ReceiptPreview
                     data={data}
                     ref={receiptRef}
-                    variant={shownPreviewVariant}
-                    onVariantChange={setPreviewVariant}
                     showQr={
                       isAuthenticated &&
                       !!(data.qrCodeToken?.trim() || data.qrUrl?.trim())

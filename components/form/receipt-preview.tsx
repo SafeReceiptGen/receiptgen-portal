@@ -4,26 +4,20 @@ import { ReceiptData } from "@/types";
 import { ReceiptCard } from "@/components/receipt/receipt-card";
 import { receiptDataToCardModel } from "@/lib/receipt-card-model";
 import { portalPublicOrigin } from "@/lib/portal-public-url";
-import type { ReceiptPriceVariant } from "@/lib/receipt-price-variant";
 
 interface ReceiptPreviewProps {
   data: ReceiptData;
   ref: React.Ref<HTMLDivElement>;
   /** Only show QR when the user is authenticated and a real qrUrl exists from the server */
   showQr?: boolean;
-  variant?: ReceiptPriceVariant;
-  onVariantChange?: (variant: ReceiptPriceVariant) => void;
 }
 
 export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   data,
   ref,
   showQr = false,
-  variant = "priced",
-  onVariantChange,
 }) => {
   const model = useMemo(() => receiptDataToCardModel(data), [data]);
-  const isGift = variant === "gift" && data.includeGiftReceipt === true;
 
   const dynamicQrUrl = useMemo(() => {
     if (data.qrUrl?.trim()) return data.qrUrl.trim();
@@ -33,39 +27,22 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
     return "";
   }, [data.qrUrl, data.qrCodeToken]);
 
-  const giftQrUrl = useMemo(() => {
-    if (data.giftUrl?.trim()) return data.giftUrl.trim();
-    if (data.giftQrToken?.trim()) {
-      return `${portalPublicOrigin()}/receipt/${data.giftQrToken.trim()}`;
-    }
-    return "";
-  }, [data.giftUrl, data.giftQrToken]);
-
-  const qrValue = isGift ? giftQrUrl : dynamicQrUrl;
-  const showThisQr = isGift ? !!giftQrUrl : showQr && !!dynamicQrUrl;
-
   const footerSlot = (
     <div className="w-full">
-      {showThisQr ? (
+      {showQr && dynamicQrUrl ? (
         <div className="flex flex-col items-end gap-2">
           <p className="text-[10px] font-medium text-slate-500">
-            {isGift
-              ? "Scan to view gift receipt"
-              : "Scan to view receipt or start a return"}
+            Scan to view receipt or start a return
           </p>
           <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-2">
             <QRCodeSVG
-              value={qrValue}
+              value={dynamicQrUrl}
               size={80}
               level="M"
               fgColor="#18181b"
             />
           </div>
         </div>
-      ) : isGift ? (
-        <p className="text-right text-[10px] font-medium leading-snug text-slate-400">
-          Gift link is created when you generate this receipt.
-        </p>
       ) : (
         <div className="ml-auto flex h-[96px] w-[96px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-2">
           <div className="grid grid-cols-3 gap-0.5 opacity-20">
@@ -87,30 +64,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   );
 
   return (
-    <div className="custom-scrollbar flex h-full w-full flex-col items-center overflow-auto overscroll-contain p-8">
-      {data.includeGiftReceipt && onVariantChange ? (
-        <div className="mb-4 flex shrink-0 rounded-full bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-white/10 dark:ring-white/10">
-          {(
-            [
-              ["priced", "Priced"],
-              ["gift", "Gift"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => onVariantChange(value)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold ${
-                (isGift ? "gift" : "priced") === value
-                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                  : "text-slate-500 dark:text-white/60"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+    <div className="custom-scrollbar flex h-full w-full items-start justify-center overflow-auto overscroll-contain p-8">
       {/*
           Wrapper for Screenshot Capture.
           We use id="receipt-capture-target" to identify this specific DOM node.
@@ -118,11 +72,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       */}
       <div id="receipt-capture-target" ref={ref} className="rounded-[24px] p-4">
         <div className="relative my-auto flex w-full min-w-[320px] max-w-[380px] flex-col filter drop-shadow-[0_20px_25px_rgba(0,0,0,0.25)] transition-all duration-300">
-          <ReceiptCard
-            model={model}
-            footerSlot={footerSlot}
-            variant={isGift ? "gift" : "priced"}
-          />
+          <ReceiptCard model={model} footerSlot={footerSlot} />
         </div>
       </div>
     </div>
