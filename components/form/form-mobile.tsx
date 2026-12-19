@@ -9,7 +9,6 @@ import {
   Save,
   Store as StoreIcon,
   ChevronDown,
-  Calendar as CalendarIcon,
   Sparkles,
 } from "lucide-react";
 import { ReceiptData, LineItem } from "@/types";
@@ -25,20 +24,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { format } from "date-fns";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ReceiptDateTimeField } from "./receipt-datetime-field";
 import { ActionState } from "./actions";
 import Link from "next/link";
 import { Store } from "@/lib/api";
 import { PAYMENT_METHOD_OPTIONS } from "@/lib/payment-methods";
 import { CatalogProductPicker } from "./catalog-product-picker";
+import { GiftReceiptToggle } from "./gift-receipt-toggle";
+import type { ReceiptPriceVariant } from "@/lib/receipt-price-variant";
 import { CategoryCombobox } from "./category-combobox";
 import { categoryOptions as mergeCategoryOptions } from "@/lib/catalog-categories";
 import { returnWindowEnum } from "@/types/enums";
@@ -68,6 +62,8 @@ interface MobileWizardProps {
   guestSaved: boolean;
   userStores: Store[];
   storesLoading: boolean;
+  previewVariant: ReceiptPriceVariant;
+  onPreviewVariantChange: (variant: ReceiptPriceVariant) => void;
 }
 
 const STEPS = [
@@ -115,6 +111,8 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
   guestSaved,
   userStores,
   storesLoading,
+  previewVariant,
+  onPreviewVariantChange,
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
@@ -560,39 +558,11 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
               isAuthenticated={isAuthenticated}
               compact
             />
-            <div className="space-y-2">
-              <Label className="text-sm text-slate-600 dark:text-white/70">
-                Date
-              </Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "w-full rounded-xl bg-slate-50 border-slate-200 p-4 text-lg text-slate-900 justify-start text-left font-normal h-auto dark:bg-white/5 dark:border-white/10 dark:text-white",
-                      !data.date && "text-muted-foreground",
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {data.date ? (
-                      format(new Date(data.date), "PPP")
-                    ) : (
-                      <span>Pick a date</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={data.date ? new Date(data.date) : undefined}
-                    onSelect={(date) =>
-                      handleChange("date", date ? date.toISOString() : "")
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
+            <ReceiptDateTimeField
+              value={data.date}
+              onChange={(iso) => handleChange("date", iso)}
+              variant="mobile"
+            />
             <div className="space-y-2">
               <Label className="text-sm text-slate-600 dark:text-white/70">
                 Currency
@@ -729,6 +699,13 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
           <div
             className={`space-y-5 ${!isExiting && !isOpening ? "animate-in slide-in-from-right fade-in duration-300" : ""}`}
           >
+            <GiftReceiptToggle
+              checked={data.includeGiftReceipt === true}
+              onCheckedChange={(includeGiftReceipt) =>
+                onChange({ ...data, includeGiftReceipt })
+              }
+            />
+
             {/* ── Saved Products Strip ───────────────────────────────── */}
             {isAuthenticated && data.storeId && (
               <div className="space-y-3">
@@ -1068,6 +1045,8 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <ReceiptPreview
               data={data}
               ref={ref}
+              variant={previewVariant}
+              onVariantChange={onPreviewVariantChange}
               showQr={
                 isAuthenticated &&
                 !!(data.qrCodeToken?.trim() || data.qrUrl?.trim())

@@ -46,6 +46,10 @@ import {
   downloadReceiptPdf,
   mapSingleReceiptToReceiptData,
 } from "@/lib/receipt-pdf-download";
+import {
+  downloadGiftReceiptImage,
+  GiftReceiptImageCapture,
+} from "@/components/receipt/gift-receipt-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -104,10 +108,13 @@ export function ReceiptDetailsSheet({
   const [paymentNote, setPaymentNote] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [giftCopied, setGiftCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [documentKind, setDocumentKind] =
     useState<ReceiptDocumentKind>("standard");
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
+  const giftQrCanvasRef = useRef<HTMLCanvasElement>(null);
+  const giftImageRef = useRef<HTMLDivElement>(null);
   const pngCaptureRef = useRef<HTMLDivElement>(null);
 
   const invalidate = async () => {
@@ -181,7 +188,10 @@ export function ReceiptDetailsSheet({
   const dynamicQrUrl = receiptToken
     ? `${portalOrigin}/receipt/${receiptToken}`
     : "";
-  const receiptPath = receiptToken ? `/receipt/${receiptToken}` : "";
+  const giftUrl =
+    receipt?.includeGiftReceipt && receipt.giftQrToken?.trim()
+      ? `${portalOrigin}/receipt/${receipt.giftQrToken.trim()}`
+      : "";
 
   const downloadReceiptData = useMemo(() => {
     if (!receipt) return null;
@@ -256,6 +266,45 @@ export function ReceiptDetailsSheet({
       defaultReceiptDocumentKind(documentsFromReceiptData(downloadReceiptData)),
     );
   }, [receipt?.id, receipt?.paymentStatus, downloadReceiptData]);
+
+  const copyGiftLink = () => {
+    if (!giftUrl) return;
+    void navigator.clipboard.writeText(giftUrl).then(() => {
+      setGiftCopied(true);
+      setTimeout(() => setGiftCopied(false), 2000);
+    });
+  };
+
+  const handleDownloadGiftPdf = async () => {
+    if (!receipt || !downloadReceiptData || downloading) return;
+    setDownloading(true);
+    try {
+      await downloadReceiptPdf(downloadReceiptData, {
+        qrDataUrl: giftQrCanvasRef.current?.toDataURL("image/png"),
+        showQr: !!giftUrl,
+        variant: "gift",
+      });
+    } catch (e) {
+      console.error("Failed to generate gift receipt PDF", e);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleDownloadGiftImage = async () => {
+    if (!receipt || !giftImageRef.current || downloading) return;
+    setDownloading(true);
+    try {
+      await downloadGiftReceiptImage(
+        giftImageRef.current,
+        receipt.receiptNumber,
+      );
+    } catch (e) {
+      console.error("Failed to generate gift receipt image", e);
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const copyReceiptLink = () => {
     if (!dynamicQrUrl) return;
@@ -351,7 +400,7 @@ export function ReceiptDetailsSheet({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <a
-                      href={receiptPath}
+                      href={dynamicQrUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="min-w-0 flex-1 basis-24 truncate font-mono text-xs text-blue-600 hover:underline"
@@ -367,7 +416,7 @@ export function ReceiptDetailsSheet({
                       asChild
                     >
                       <a
-                        href={receiptPath}
+                        href={dynamicQrUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -429,6 +478,80 @@ export function ReceiptDetailsSheet({
                       level="M"
                       fgColor="#18181b"
                       ref={qrCanvasRef}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {giftUrl ? (
+                <div className="w-full max-w-[380px] min-w-[320px] rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                  <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Share gift receipt
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={giftUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-w-0 flex-1 basis-24 truncate font-mono text-xs text-blue-600 hover:underline"
+                      title={giftUrl}
+                    >
+                      {giftUrl}
+                    </a>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 shrink-0 gap-1.5 px-2"
+                      onClick={copyGiftLink}
+                    >
+                      {giftCopied ? (
+                        <Check className="size-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                      {giftCopied ? "Copied!" : "Copy link"}
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 shrink-0 gap-1.5 px-2"
+                          disabled={downloading}
+                        >
+                          <Download className="size-3.5" />
+                          {downloading ? "…" : "Download"}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-36">
+                        <DropdownMenuLabel className="text-xs font-normal text-slate-500">
+                          Download as:
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={() => void handleDownloadGiftImage()}
+                        >
+                          Image
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="cursor-pointer"
+                          onClick={() => void handleDownloadGiftPdf()}
+                        >
+                          PDF
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                  <div className="hidden" aria-hidden>
+                    <QRCodeCanvas
+                      value={giftUrl}
+                      size={160}
+                      level="M"
+                      fgColor="#18181b"
+                      ref={giftQrCanvasRef}
                     />
                   </div>
                 </div>
@@ -821,6 +944,13 @@ export function ReceiptDetailsSheet({
                   </div>
                 </div>
               </div>
+              ) : null}
+              {giftUrl && downloadReceiptData ? (
+                <GiftReceiptImageCapture
+                  data={downloadReceiptData}
+                  shareUrl={giftUrl}
+                  captureRef={giftImageRef}
+                />
               ) : null}
               {downloadCardModel ? (
                 <div
