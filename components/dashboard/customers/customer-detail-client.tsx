@@ -16,13 +16,13 @@ import {
 import { CustomerFormDialog } from "@/components/dashboard/customers/customer-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { QueryErrorPanel } from "@/components/dashboard/query-error-panel";
 
 export function CustomerDetailClient({ customerId }: { customerId: string }) {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
-  const { data: customer, isPending, isError, isFetching } = useQuery(
-    customerDetailQueryOptions(customerId),
-  );
+  const { data: customer, isPending, isError, error, isFetching, refetch } =
+    useQuery(customerDetailQueryOptions(customerId));
 
   const updateCustomer = useMutation({
     mutationFn: (values: { name: string; phone: string }) =>
@@ -48,7 +48,18 @@ export function CustomerDetailClient({ customerId }: { customerId: string }) {
   }
 
   if (isError) {
-    throw new Error("Failed to load customer");
+    return (
+      <div className="mx-auto w-full max-w-5xl flex-1 p-8 pt-6">
+        <QueryErrorPanel
+          title="Could not load customer"
+          error={error}
+          fallback="Could not load this customer. Try again."
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      </div>
+    );
   }
 
   if (!isPending && !isFetching && !customer) {

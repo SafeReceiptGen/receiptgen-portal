@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dashboardHomeQueryOptions } from "@/lib/queries/dashboard";
+import { QueryErrorPanel } from "@/components/dashboard/query-error-panel";
 
 function formatInt(n: number): string {
   return n.toLocaleString();
@@ -63,7 +64,22 @@ export function LoyaltySummary() {
   const home = useQuery(dashboardHomeQueryOptions("30d"));
 
   if (home.isPending) return <LoyaltySkeleton />;
-  if (home.isError || !home.data.loyaltyProgram.enabled) return null;
+  if (home.isError) {
+    return (
+      <section className="px-4 lg:px-6" aria-label="Loyalty">
+        <QueryErrorPanel
+          compact
+          title="Could not load loyalty"
+          error={home.error}
+          fallback="Could not load loyalty. Try again."
+          onRetry={() => {
+            void home.refetch();
+          }}
+        />
+      </section>
+    );
+  }
+  if (!home.data.loyaltyProgram.enabled) return null;
 
   const members = home.data.loyaltySummary.members;
   const totalPointsIssued = home.data.loyaltySummary.totalPointsIssued;

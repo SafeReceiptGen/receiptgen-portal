@@ -16,6 +16,14 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
+import { QueryErrorPanel } from "@/components/dashboard/query-error-panel";
+import { ReceiptFormTrigger } from "@/components/form/receipt-form-trigger";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyTitle,
+} from "@/components/ui/empty";
 
 export function ReceiptsDashboardClient() {
   const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(1));
@@ -105,16 +113,20 @@ export function ReceiptsDashboardClient() {
 
   const { data: stores } = useQuery(storesQueryOptions);
 
-  const { data, isLoading, isError } = useQuery(
+  const { data, isLoading, isError, error, refetch } = useQuery(
     receiptsListQueryOptions(listParams),
   );
-
-  if (isError) throw new Error("Failed to fetch receipts");
 
   const showNoMatching =
     !isLoading &&
     (data?.data?.length ?? 0) === 0 &&
     Boolean(listParams.search);
+
+  const showEmptyReceipts =
+    !isLoading &&
+    !isError &&
+    (data?.data?.length ?? 0) === 0 &&
+    !listParams.search;
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
@@ -156,16 +168,39 @@ export function ReceiptsDashboardClient() {
               aria-label="Search receipts"
             />
           </div>
-          <ReceiptsTable
-            data={data?.data ?? []}
-            pageCount={data?.meta?.totalPages ?? 1}
-            isLoading={isLoading}
-            stores={stores}
-            onRowClick={(id: string) => setReceiptId(id)}
-            emptyMessage={
-              showNoMatching ? "No matching receipts found" : undefined
-            }
-          />
+          {isError ? (
+            <QueryErrorPanel
+              title="Could not load receipts"
+              error={error}
+              fallback="Could not load receipts. Try again."
+              onRetry={() => {
+                void refetch();
+              }}
+            />
+          ) : showEmptyReceipts ? (
+            <Empty className="min-h-[280px] rounded-2xl border-2 border-dashed bg-muted/10">
+              <EmptyContent>
+                <EmptyTitle>No receipts yet</EmptyTitle>
+                <EmptyDescription>
+                  Issue a receipt and it will appear here.
+                </EmptyDescription>
+                <div className="mt-4">
+                  <ReceiptFormTrigger />
+                </div>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <ReceiptsTable
+              data={data?.data ?? []}
+              pageCount={data?.meta?.totalPages ?? 1}
+              isLoading={isLoading}
+              stores={stores}
+              onRowClick={(id: string) => setReceiptId(id)}
+              emptyMessage={
+                showNoMatching ? "No matching receipts found" : undefined
+              }
+            />
+          )}
         </CardContent>
       </Card>
 

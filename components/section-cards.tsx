@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dashboardStatsQueryOptions } from "@/lib/queries/dashboard";
+import { QueryErrorPanel } from "@/components/dashboard/query-error-panel";
 
 function formatInt(n: number): string {
   return n.toLocaleString();
@@ -32,7 +33,7 @@ function MetricCardSkeleton() {
 }
 
 export function SectionCards() {
-  const { data, isPending, isError } = useQuery(
+  const { data, isPending, isError, error, refetch } = useQuery(
     dashboardStatsQueryOptions("30d"),
   );
 
@@ -46,10 +47,25 @@ export function SectionCards() {
     );
   }
 
-  const receiptsToday = isError ? null : data!.receiptsToday;
-  const totalReceipts = isError ? null : data!.totalReceipts;
-  const pendingReturns = isError ? null : data!.pendingReturns;
-  const returnRate = isError ? null : data!.returnRate;
+  if (isError) {
+    return (
+      <div className="px-4 lg:px-6">
+        <QueryErrorPanel
+          title="Could not load dashboard stats"
+          error={error}
+          fallback="Could not load dashboard stats. Try again."
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      </div>
+    );
+  }
+
+  const receiptsToday = data!.receiptsToday;
+  const totalReceipts = data!.totalReceipts;
+  const pendingReturns = data!.pendingReturns;
+  const returnRate = data!.returnRate;
 
   return (
     <div className="grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card *:data-[slot=card]:shadow-xs lg:px-6 @xl/main:grid-cols-2 @5xl/main:grid-cols-4 dark:*:data-[slot=card]:bg-card">
@@ -57,7 +73,7 @@ export function SectionCards() {
         <CardHeader>
           <CardDescription>Receipts today</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-            {receiptsToday === null ? "—" : formatInt(receiptsToday)}
+            {formatInt(receiptsToday)}
           </CardTitle>
         </CardHeader>
         <CardFooter className="flex-col items-start gap-1.5 text-sm">
@@ -72,7 +88,7 @@ export function SectionCards() {
         <CardHeader>
           <CardDescription>Total receipts</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-            {totalReceipts === null ? "—" : formatInt(totalReceipts)}
+            {formatInt(totalReceipts)}
           </CardTitle>
         </CardHeader>
         <CardFooter className="flex-col items-start gap-1.5 text-sm">
@@ -89,7 +105,7 @@ export function SectionCards() {
           <CardHeader>
             <CardDescription>Pending return requests</CardDescription>
             <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-              {pendingReturns === null ? "—" : formatInt(pendingReturns)}
+              {formatInt(pendingReturns)}
             </CardTitle>
           </CardHeader>
           <CardFooter className="flex-col items-start gap-1.5 text-sm">
@@ -103,7 +119,7 @@ export function SectionCards() {
         <CardHeader>
           <CardDescription>Return rate</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-            {returnRate === null ? "—" : `${returnRate}%`}
+            {`${returnRate}%`}
           </CardTitle>
         </CardHeader>
         <CardFooter className="flex-col items-start gap-1.5 text-sm">

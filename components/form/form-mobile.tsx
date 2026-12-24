@@ -45,6 +45,11 @@ import { formatReceiptPaymentStatusLabel } from "@/lib/receipt-display-labels";
 import { CustomerPicker } from "./customer-picker";
 import { RedeemRewardControl } from "./redeem-reward-control";
 import { draftPayableTotal } from "@/lib/loyalty-redeem";
+import { StorePickerStatus } from "./store-picker-status";
+import {
+  validateReceiptDraftStep,
+  type ReceiptDraftStep,
+} from "@/lib/receipt-draft-validation";
 
 interface MobileWizardProps {
   data: ReceiptData;
@@ -60,6 +65,8 @@ interface MobileWizardProps {
   guestSaved: boolean;
   userStores: Store[];
   storesLoading: boolean;
+  storesError?: boolean;
+  onRetryStores?: () => void;
 }
 
 const STEPS = [
@@ -107,8 +114,11 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
   guestSaved,
   userStores,
   storesLoading,
+  storesError = false,
+  onRetryStores,
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
+  const [stepError, setStepError] = useState<string | null>(null);
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [moneyDrafts, setMoneyDrafts] = useState<Record<string, string>>({});
   const { isExiting, isOpening } = useExpandableScreen();
@@ -130,7 +140,13 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
   const isPolicyDisabled = !!data.storeId;
 
   useEffect(() => {
-    if (!isAuthenticated || storesLoading || userStores.length !== 1) return;
+    if (
+      !isAuthenticated ||
+      storesLoading ||
+      storesError ||
+      userStores.length !== 1
+    )
+      return;
     if (dataRef.current.storeId) return;
     const s = userStores[0];
     const policy = s.returnPolicy;
@@ -155,7 +171,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
         refundType: mapRefundType(policy.refundType),
       }),
     });
-  }, [isAuthenticated, storesLoading, userStores, onChange]);
+  }, [isAuthenticated, storesLoading, storesError, userStores, onChange]);
 
   const handleChange = (field: keyof ReceiptData, value: any) => {
     onChange({ ...data, [field]: value });
@@ -345,12 +361,43 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
   const moneyInputValue = (key: string, committed: number) =>
     moneyDrafts[key] !== undefined ? moneyDrafts[key] : committed;
 
+  const storesLoaded = !storesLoading && !storesError;
+  const draftValidationOptions = {
+    isAuthenticated,
+    storesLoaded,
+    storeCount: userStores.length,
+    storesError,
+  };
+
+  const validateStep = (step: ReceiptDraftStep) =>
+    validateReceiptDraftStep(data, step, draftValidationOptions);
+
   const nextStep = () => {
+    const stepId = STEPS[currentStep]?.id as ReceiptDraftStep | undefined;
+    if (!stepId) return;
+    const error = validateStep(stepId);
+    if (error) {
+      setStepError(error);
+      return;
+    }
+    setStepError(null);
     if (currentStep < STEPS.length - 1) setCurrentStep((c) => c + 1);
   };
 
   const prevStep = () => {
+    setStepError(null);
     if (currentStep > 0) setCurrentStep((c) => c - 1);
+  };
+
+  const guardPreviewSubmit = (event?: { preventDefault: () => void }) => {
+    const error = validateStep("preview");
+    if (error) {
+      event?.preventDefault();
+      setStepError(error);
+      return false;
+    }
+    setStepError(null);
+    return true;
   };
 
   return (
@@ -393,11 +440,14 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                   <StoreIcon size={13} />
                   Your Store
                 </Label>
-                {storesLoading ? (
-                  <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-white/35">
-                    <div className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
-                    Loading stores…
-                  </div>
+                {storesLoading || storesError || userStores.length === 0 ? (
+                  <StorePickerStatus
+                    storesLoading={storesLoading}
+                    storesError={storesError}
+                    storeCount={userStores.length}
+                    onRetryStores={onRetryStores}
+                    loadingLabel="Loading stores…"
+                  />
                 ) : userStores.length > 0 ? (
                   <div className="relative">
                     <select
@@ -451,11 +501,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                       className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40"
                     />
                   </div>
-                ) : (
-                  <p className="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-sm text-slate-400 dark:border-white/10 dark:text-white/30">
-                    No stores yet — fill in the fields below.
-                  </p>
-                )}
+                ) : null}
               </div>
             )}
 
@@ -657,15 +703,21 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                     <span
                       className={cn(
                         "rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide",
-                        paymentStatus === "paid_in_full" &&
-                          "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-                        paymentStatus === "partially_paid" &&
+                        data.items.length === 0
+                          ? "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-white/50"
+                          : paymentStatus === "paid_in_full" &&
+                              "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+                        data.items.length > 0 &&
+                          paymentStatus === "partially_paid" &&
                           "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-                        paymentStatus === "unpaid" &&
+                        data.items.length > 0 &&
+                          paymentStatus === "unpaid" &&
                           "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
                       )}
                     >
-                      {formatReceiptPaymentStatusLabel(paymentStatus)}
+                      {data.items.length === 0
+                        ? "Add items to calculate"
+                        : formatReceiptPaymentStatusLabel(paymentStatus)}
                     </span>
                   </div>
                   {data.amountPaidTouched ? (
@@ -720,6 +772,17 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                 <div className="border-b border-slate-100 dark:border-white/8" />
               </div>
             )}
+
+            {data.items.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center dark:border-white/10">
+                <p className="text-base font-semibold text-slate-900 dark:text-white">
+                  Add the first item
+                </p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-white/50">
+                  Add at least one product before continuing.
+                </p>
+              </div>
+            ) : null}
 
             {/* ── Added Items ────────────────────────────────────────── */}
             {data.items.map((item) => (
@@ -913,7 +976,8 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
               onClick={() => addItem()}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-4 text-slate-600 transition-colors hover:bg-slate-50 active:scale-95 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/4"
             >
-              <Plus size={20} /> Add Another Item
+              <Plus size={20} />{" "}
+              {data.items.length === 0 ? "Add Item" : "Add another item"}
             </button>
           </div>
         )}
@@ -1032,6 +1096,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <ReceiptPreview
               data={data}
               ref={ref}
+              draft
               showQr={
                 isAuthenticated &&
                 !!(data.qrCodeToken?.trim() || data.qrUrl?.trim())
@@ -1044,11 +1109,15 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
       {/* Navigation Footer */}
       <div className="shrink-0 border-t border-slate-200 bg-white/90 p-4 backdrop-blur dark:border-white/10 dark:bg-[#061124]/90">
         {/* Error message */}
-        {actionState.message && !actionState.success && (
+        {stepError ? (
+          <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400">
+            {stepError}
+          </div>
+        ) : actionState.message && !actionState.success ? (
           <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400">
             {actionState.message}
           </div>
-        )}
+        ) : null}
         <div className="flex gap-3">
           {currentStep > 0 && (
             <button
@@ -1071,7 +1140,8 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <form
               action={formAction}
               className="flex-1"
-              onSubmit={() => {
+              onSubmit={(event) => {
+                if (!guardPreviewSubmit(event)) return;
                 onGenerateStart();
                 trackCtaClick("generate_receipt");
               }}
@@ -1097,6 +1167,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (!guardPreviewSubmit()) return;
                 trackCtaClick("save_download");
                 onGuestSave();
               }}

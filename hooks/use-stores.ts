@@ -3,10 +3,10 @@
  * Uses TanStack Query for caching and state management.
  */
 import { useQuery } from "@tanstack/react-query";
-import { storesApi, Store } from "@/lib/api";
+import { storesApi } from "@/lib/api";
 
 export function useStores(isAuthenticated: boolean) {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, isError, refetch } = useQuery({
     queryKey: ["stores"],
     queryFn: async () => {
       const res = await storesApi.list();
@@ -20,6 +20,8 @@ export function useStores(isAuthenticated: boolean) {
   return {
     stores: data ?? [],
     isLoading,
+    isError,
+    refetch,
     error: error instanceof Error ? error.message : null,
   };
 }

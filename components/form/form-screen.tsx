@@ -7,7 +7,7 @@ import {
 import { ReceiptCent, Loader2, LogIn, Save } from "lucide-react";
 import { ReceiptPreview } from "./receipt-preview";
 import { INITIAL_RECEIPT_DATA, ReceiptData } from "@/types";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { retailerQueryOptions } from "@/lib/queries/retailer";
 import { ReceiptForm } from "./receipt-form";
@@ -73,8 +73,14 @@ function saveToLocalStorage(receipt: ReceiptData) {
 
 export default function ReceiptFormScreen({
   isAuthenticated,
+  layoutId = "cta-card",
+  showTrigger = true,
+  children,
 }: {
   isAuthenticated: boolean;
+  layoutId?: string;
+  showTrigger?: boolean;
+  children?: ReactNode;
 }) {
   const [data, setData] = useState<ReceiptData>(INITIAL_RECEIPT_DATA);
   const [showConversionDialog, setShowConversionDialog] = useState(false);
@@ -83,8 +89,16 @@ export default function ReceiptFormScreen({
   const receiptRef = useRef<HTMLDivElement>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
   const [generateLocked, setGenerateLocked] = useState(false);
-  
-  const { stores, isLoading: storesLoading } = useStores(isAuthenticated);
+
+  const {
+    stores,
+    isLoading: storesLoading,
+    isError: storesError,
+    refetch: refetchStores,
+  } = useStores(isAuthenticated);
+  const onRetryStores = () => {
+    void refetchStores();
+  };
 
   const { data: retailer } = useQuery({
     ...retailerQueryOptions,
@@ -294,17 +308,20 @@ export default function ReceiptFormScreen({
 
   return (
     <ExpandableScreen
-      layoutId="cta-card"
+      layoutId={layoutId}
       triggerRadius="100px"
       contentRadius="24px"
       animationDuration={0.3}
     >
-      <ExpandableScreenTrigger
-        onOpen={() => trackCtaClick("create_receipt_open")}
-        className="rounded-full bg-primary px-6 py-3 font-semibold text-white  ring-1 ring-black/10 transition-colors hover:bg-[#10365F]"
-      >
-        Create a Receipt
-      </ExpandableScreenTrigger>
+      {children}
+      {showTrigger ? (
+        <ExpandableScreenTrigger
+          onOpen={() => trackCtaClick("create_receipt_open")}
+          className="rounded-full bg-primary px-6 py-3 font-semibold text-white  ring-1 ring-black/10 transition-colors hover:bg-[#10365F]"
+        >
+          Create Receipt
+        </ExpandableScreenTrigger>
+      ) : null}
 
       <ExpandableScreenContent
         className="bg-slate-50 text-slate-900 shadow-2xl ring-1 ring-slate-200 dark:bg-[#050B16] dark:text-white dark:ring-white/10"
@@ -326,6 +343,8 @@ export default function ReceiptFormScreen({
             guestSaved={guestSaved}
             userStores={stores}
             storesLoading={storesLoading}
+            storesError={storesError}
+            onRetryStores={onRetryStores}
           />
 
           {/* ── Desktop layout ── */}
@@ -381,6 +400,8 @@ export default function ReceiptFormScreen({
                     isAuthenticated={isAuthenticated}
                     userStores={stores}
                     storesLoading={storesLoading}
+                    storesError={storesError}
+                    onRetryStores={onRetryStores}
                   />
                 </div>
 
@@ -403,6 +424,7 @@ export default function ReceiptFormScreen({
                   <ReceiptPreview
                     data={data}
                     ref={receiptRef}
+                    draft
                     showQr={
                       isAuthenticated &&
                       !!(data.qrCodeToken?.trim() || data.qrUrl?.trim())

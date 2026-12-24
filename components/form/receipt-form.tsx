@@ -48,6 +48,7 @@ import { formatReceiptPaymentStatusLabel } from "@/lib/receipt-display-labels";
 import { CustomerPicker } from "./customer-picker";
 import { RedeemRewardControl } from "./redeem-reward-control";
 import { draftPayableTotal } from "@/lib/loyalty-redeem";
+import { StorePickerStatus } from "./store-picker-status";
 
 interface ReceiptFormProps {
   data: ReceiptData;
@@ -56,6 +57,8 @@ interface ReceiptFormProps {
   isAuthenticated?: boolean;
   userStores: Store[];
   storesLoading: boolean;
+  storesError?: boolean;
+  onRetryStores?: () => void;
 }
 
 const CURRENCIES = [
@@ -100,6 +103,8 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
   isAuthenticated = false,
   userStores,
   storesLoading,
+  storesError = false,
+  onRetryStores,
 }) => {
   const [activeTab, setActiveTab] = useState<Tab>("general");
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
@@ -124,7 +129,13 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
 
   // Auto-select the only store when the user has exactly one
   useEffect(() => {
-    if (!isAuthenticated || storesLoading || userStores.length !== 1) return;
+    if (
+      !isAuthenticated ||
+      storesLoading ||
+      storesError ||
+      userStores.length !== 1
+    )
+      return;
     if (dataRef.current.storeId) return;
     const s = userStores[0];
     const policy = s.returnPolicy;
@@ -147,7 +158,7 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
         refundType: mapRefundType(policy.refundType),
       })
     });
-  }, [isAuthenticated, storesLoading, userStores, onChange]);
+  }, [isAuthenticated, storesLoading, storesError, userStores, onChange]);
 
   const handleChange = (field: keyof ReceiptData, value: any) => {
     onChange({ ...data, [field]: value });
@@ -367,8 +378,21 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                 Store Info
               </h3>
 
+              {isAuthenticated ? (
+                <StorePickerStatus
+                  storesLoading={storesLoading}
+                  storesError={storesError}
+                  storeCount={userStores.length}
+                  onRetryStores={onRetryStores}
+                  loadingLabel="Loading your stores…"
+                />
+              ) : null}
+
               {/* Store selector — authenticated users pick from their stores */}
-              {isAuthenticated && userStores.length > 0 && (
+              {isAuthenticated &&
+              !storesLoading &&
+              !storesError &&
+              userStores.length > 0 && (
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-white/60">
                     <StoreIcon size={12} />
@@ -428,13 +452,6 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                   <p className="text-[10px] text-slate-400 dark:text-white/35">
                     Or edit the fields below to override.
                   </p>
-                </div>
-              )}
-
-              {isAuthenticated && storesLoading && (
-                <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-white/30">
-                  <div className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
-                  Loading your stores…
                 </div>
               )}
 
@@ -673,15 +690,21 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                         <span
                           className={cn(
                             "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-                            paymentStatus === "paid_in_full" &&
-                              "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-                            paymentStatus === "partially_paid" &&
+                            data.items.length === 0
+                              ? "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-white/50"
+                              : paymentStatus === "paid_in_full" &&
+                                  "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+                            data.items.length > 0 &&
+                              paymentStatus === "partially_paid" &&
                               "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-                            paymentStatus === "unpaid" &&
+                            data.items.length > 0 &&
+                              paymentStatus === "unpaid" &&
                               "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
                           )}
                         >
-                          {formatReceiptPaymentStatusLabel(paymentStatus)}
+                          {data.items.length === 0
+                            ? "Add items to calculate"
+                            : formatReceiptPaymentStatusLabel(paymentStatus)}
                         </span>
                       </div>
                       {data.amountPaidTouched ? (

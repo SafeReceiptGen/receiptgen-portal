@@ -11,7 +11,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import ReceiptFormScreen from "./form/form-screen";
+import { ReceiptFormTrigger } from "./form/receipt-form-trigger";
 
 function activeNavHref(pathname: string, hrefs: string[]) {
   let match: string | null = null;
@@ -29,7 +29,6 @@ function activeNavHref(pathname: string, hrefs: string[]) {
 
 export function NavMain({
   items,
-  isAuthenticated = false,
 }: {
   items: {
     title: string;
@@ -49,7 +48,9 @@ export function NavMain({
       <SidebarGroupContent className="flex flex-col gap-2">
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center gap-2">
-            <ReceiptFormScreen isAuthenticated={isAuthenticated} />
+            <div className="hidden md:block">
+              <ReceiptFormTrigger />
+            </div>
           </SidebarMenuItem>
         </SidebarMenu>
         <SidebarMenu>
