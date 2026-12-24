@@ -218,17 +218,20 @@ export function ReportsClient() {
           ) : null}
           <ReportMetricCards data={data} compareLabel={compareLabel} />
           {isEmpty ? (
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <IconChartBar />
-                </EmptyMedia>
-                <EmptyTitle>No receipts in this range</EmptyTitle>
-                <EmptyDescription>
-                  Issue receipts for this period and they will appear here.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <>
+              <Empty className="border">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <IconChartBar />
+                  </EmptyMedia>
+                  <EmptyTitle>No receipts in this range</EmptyTitle>
+                  <EmptyDescription>
+                    Issue receipts for this period and they will appear here.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+              <ReportBreakdowns data={data} />
+            </>
           ) : (
             <>
               <ReportTrendChart data={data.timeseries} />
