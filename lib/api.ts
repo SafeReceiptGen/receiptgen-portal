@@ -1102,6 +1102,13 @@ export interface ReportCustomers {
   returning: number;
 }
 
+export interface ReportLoyalty {
+  pointsEarned: number;
+  pointsRedeemed: number;
+  pointsReversed: number;
+  transactionCount: number;
+}
+
 export interface ReportTimeseriesPoint {
   date: string;
   sales: number;
@@ -1116,6 +1123,7 @@ export interface ReportSummary {
   hasUncategorized: boolean;
   returns: ReportReturns;
   customers: ReportCustomers;
+  loyalty: ReportLoyalty;
   timeseries: ReportTimeseriesPoint[];
 }
 

@@ -233,8 +233,16 @@ export function ReportPDF({
           <Text style={styles.cellRight}>{data.customers.returning}</Text>
         </View>
         <View style={styles.row}>
-          <Text style={styles.cell}>Loyalty activity</Text>
-          <Text style={styles.cellRight}>Not available</Text>
+          <Text style={styles.cell}>Points earned</Text>
+          <Text style={styles.cellRight}>{data.loyalty.pointsEarned}</Text>
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.cell}>Points redeemed</Text>
+          <Text style={styles.cellRight}>{data.loyalty.pointsRedeemed}</Text>
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.cell}>Points reversed</Text>
+          <Text style={styles.cellRight}>{data.loyalty.pointsReversed}</Text>
         </View>
 
         {data.totals.otherCurrencyCount > 0 ? (

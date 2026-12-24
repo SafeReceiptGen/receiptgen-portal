@@ -196,9 +196,21 @@ export function ReportBreakdowns({ data }: { data: ReportSummary }) {
                 </TableCell>
               </TableRow>
               <TableRow>
-                <TableCell>Loyalty activity</TableCell>
-                <TableCell className="text-right text-muted-foreground">
-                  Not available
+                <TableCell>Points earned</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatInt(data.loyalty.pointsEarned)}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Points redeemed</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatInt(data.loyalty.pointsRedeemed)}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Points reversed</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatInt(data.loyalty.pointsReversed)}
                 </TableCell>
               </TableRow>
             </TableBody>
