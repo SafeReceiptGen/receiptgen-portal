@@ -109,10 +109,10 @@ export interface ReceiptData {
 
 export const INITIAL_RECEIPT_DATA: ReceiptData = {
   storeId: "",
-  storeName: "Safe Receipt",
+  storeName: "",
   storeLocation: "",
-  storePhone: "0244444444",
-  receiptNumber: "N 469",
+  storePhone: "",
+  receiptNumber: "",
   date: new Date().toISOString(),
   items: [],
   currency: "GHS",

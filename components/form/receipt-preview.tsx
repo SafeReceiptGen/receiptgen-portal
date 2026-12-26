@@ -14,6 +14,9 @@ interface ReceiptPreviewProps {
   showQr?: boolean;
   variant?: ReceiptPriceVariant;
   onVariantChange?: (variant: ReceiptPriceVariant) => void;
+  /** Builder preview: hide Paid in Full until the draft has items. */
+  draft?: boolean;
+  isAuthenticated?: boolean;
 }
 
 export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
@@ -22,6 +25,8 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   showQr = false,
   variant = "priced",
   onVariantChange,
+  draft = false,
+  isAuthenticated = false,
 }) => {
   const model = useMemo(() => receiptDataToCardModel(data), [data]);
   const isGift = variant === "gift" && data.includeGiftReceipt === true;
@@ -79,9 +84,19 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             ))}
           </div>
           <p className="text-center text-[8px] font-medium uppercase leading-tight tracking-wide text-slate-400">
-            QR on
-            <br />
-            sign in
+            {isAuthenticated ? (
+              <>
+                QR appears
+                <br />
+                after you generate
+              </>
+            ) : (
+              <>
+                QR on
+                <br />
+                sign in
+              </>
+            )}
           </p>
         </div>
       )}
@@ -124,6 +139,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             model={model}
             footerSlot={footerSlot}
             variant={isGift ? "gift" : "priced"}
+            hidePaymentStatus={draft && data.items.length === 0}
           />
         </div>
       </div>

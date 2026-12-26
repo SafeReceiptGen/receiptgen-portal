@@ -29,7 +29,9 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar";
 import { GalleryVerticalEnd } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { TeamSwitcher } from "./team-switcher";
+import { retailerQueryOptions } from "@/lib/queries/retailer";
 
 const data = {
   navMain: [
@@ -151,23 +153,28 @@ const data = {
   //     icon: IconFileWord,
   //   },
   // ],
-  teams: [
-    {
-      name: "SafeReceipts",
-      logo: GalleryVerticalEnd,
-      plan: "Free",
-    },
-  ],
 };
 
 export function AppSidebar({
   session,
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
+  const { data: retailer } = useQuery(retailerQueryOptions);
+  const retailerName =
+    retailer?.companyName?.trim() || retailer?.name?.trim() || "SafeReceipts";
+
   return (
     <Sidebar collapsible="offcanvas" session={session} {...props}>
       <SidebarHeader>
-        <TeamSwitcher teams={data.teams} />
+        <TeamSwitcher
+          teams={[
+            {
+              name: retailerName,
+              logo: GalleryVerticalEnd,
+              plan: "Free",
+            },
+          ]}
+        />
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={data.navMain} isAuthenticated={!!session?.user} />

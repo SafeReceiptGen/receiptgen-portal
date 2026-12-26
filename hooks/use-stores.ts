@@ -3,23 +3,21 @@
  * Uses TanStack Query for caching and state management.
  */
 import { useQuery } from "@tanstack/react-query";
-import { storesApi, Store } from "@/lib/api";
+import { storesQueryOptions } from "@/lib/queries/stores";
 
 export function useStores(isAuthenticated: boolean) {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["stores"],
-    queryFn: async () => {
-      const res = await storesApi.list();
-      return res.stores;
-    },
+  const { data, isPending, error, isError, refetch } = useQuery({
+    ...storesQueryOptions,
     enabled: isAuthenticated,
-    staleTime: 1000 * 60 * 5, // 5 min
-    gcTime: 1000 * 60 * 60, // 1 hour
   });
 
   return {
     stores: data ?? [],
-    isLoading,
+    // isPending stays true on the server and on the first client render
+    // until cached or fetched stores are available, which keeps SSR markup stable.
+    isLoading: isAuthenticated && isPending,
+    isError,
+    refetch,
     error: error instanceof Error ? error.message : null,
   };
 }

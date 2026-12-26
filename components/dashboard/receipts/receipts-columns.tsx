@@ -38,12 +38,8 @@ export const getReceiptsColumns = (
         </Button>
       );
     },
-    meta: {
-      label: "Receipt Number",
-      placeholder: "Search receipt...",
-      variant: "text",
-    },
-    enableColumnFilter: true,
+    enableColumnFilter: false,
+    enableSorting: false,
   },
   {
     id: "date",
@@ -64,6 +60,7 @@ export const getReceiptsColumns = (
       icon: Calendar,
     },
     enableColumnFilter: true,
+    enableSorting: false,
   },
   {
     id: "customer",
@@ -94,6 +91,7 @@ export const getReceiptsColumns = (
       variant: "text",
     },
     enableColumnFilter: false,
+    enableSorting: false,
   },
   {
     id: "storeId",
@@ -112,6 +110,7 @@ export const getReceiptsColumns = (
       })),
     },
     enableColumnFilter: true,
+    enableSorting: false,
   },
   {
     id: "total",
@@ -153,6 +152,7 @@ export const getReceiptsColumns = (
       variant: "number",
     },
     enableColumnFilter: false,
+    enableSorting: false,
   },
   {
     id: "paymentStatus",
@@ -193,6 +193,7 @@ export const getReceiptsColumns = (
       ],
     },
     enableColumnFilter: true,
+    enableSorting: false,
   },
   {
     id: "status",
@@ -233,5 +234,6 @@ export const getReceiptsColumns = (
       ],
     },
     enableColumnFilter: true,
+    enableSorting: false,
   },
 ];

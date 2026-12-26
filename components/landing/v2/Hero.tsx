@@ -81,7 +81,7 @@ export const Hero = ({ isAuthenticated }: { isAuthenticated: boolean }) => {
           className="animate-fade-up mx-auto mb-4 max-w-2xl text-lg text-foreground/60 sm:text-xl md:text-2xl"
           style={{ animationDelay: "0.55s" }}
         >
-          SafeReceipt helps small retailers in Ghana issue instant digital
+          SafeReceipts helps small retailers in Ghana issue instant digital
           receipts with clear return/exchange records — no printers, no apps, no
           stress.
         </p>

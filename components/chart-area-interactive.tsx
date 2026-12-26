@@ -31,7 +31,9 @@ import {
   ToggleGroupItem,
 } from "@/components/ui/toggle-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { dashboardStatsQueryOptions } from "@/lib/queries/dashboard";
+import { RotateCcw } from "lucide-react";
 
 const chartConfig = {
   receipts: {
@@ -54,7 +56,7 @@ export function ChartAreaInteractive() {
     }
   }, [isMobile]);
 
-  const { data, isPending, isError } = useQuery(
+  const { data, isPending, isError, refetch } = useQuery(
     dashboardStatsQueryOptions(range),
   );
 
@@ -111,8 +113,20 @@ export function ChartAreaInteractive() {
         {isPending ? (
           <Skeleton className="aspect-auto h-[250px] w-full rounded-lg" />
         ) : isError ? (
-          <div className="flex aspect-auto h-[250px] w-full items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-            Could not load chart data.
+          <div className="flex aspect-auto h-[250px] w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed text-sm text-muted-foreground">
+            <p>Could not load chart data.</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              onClick={() => {
+                void refetch();
+              }}
+            >
+              <RotateCcw className="h-4 w-4" />
+              Retry
+            </Button>
           </div>
         ) : (
           <ChartContainer

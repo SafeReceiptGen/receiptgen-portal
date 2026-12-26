@@ -4,13 +4,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { receiptDetailQueryOptions } from "@/lib/queries/receipts";
 import { retailerQueryOptions } from "@/lib/queries/retailer";
-import { receiptsApi } from "@/lib/api";
+import { ApiRequestError, receiptsApi } from "@/lib/api";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { QueryErrorPanel } from "@/components/dashboard/query-error-panel";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { Check, Copy, Download, ExternalLink, RotateCcw } from "lucide-react";
 import html2canvas from "html2canvas-pro";
@@ -92,9 +100,18 @@ export function ReceiptDetailsSheet({
   onOpenReceipt,
 }: ReceiptDetailsSheetProps) {
   const queryClient = useQueryClient();
-  const { data: receipt, isLoading } = useQuery({
+  const isMobile = useIsMobile();
+  const {
+    data: receipt,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     ...receiptDetailQueryOptions(receiptId),
   });
+  const isNotFound =
+    isError && error instanceof ApiRequestError && error.status === 404;
   const { data: retailer } = useQuery({
     ...retailerQueryOptions,
     enabled: !!receiptId,
@@ -361,24 +378,42 @@ export function ReceiptDetailsSheet({
     }
   };
 
-  return (
+  const detailsHeader = isMobile ? (
+    <DrawerHeader className="sticky top-0 z-10 mb-4 border-b bg-white p-6">
+      <DrawerTitle className="text-xl">Receipt Details</DrawerTitle>
+    </DrawerHeader>
+  ) : (
+    <SheetHeader className="sticky top-0 z-10 mb-6 border-b bg-white p-6 sm:border-0 sm:bg-transparent sm:p-0">
+      <SheetTitle className="text-xl">Receipt Details</SheetTitle>
+    </SheetHeader>
+  );
+
+  const detailsBody = (
     <>
-      <Sheet open={!!receiptId} onOpenChange={onOpenChange}>
-        <SheetContent className="w-full sm:max-w-md overflow-y-auto bg-slate-50 border-l-0 p-0 sm:p-6 shadow-2xl">
-          <SheetHeader className="p-6 sm:p-0 mb-6 bg-white sm:bg-transparent border-b sm:border-0 sticky top-0 z-10">
-            <SheetTitle className="text-xl">Receipt Details</SheetTitle>
-          </SheetHeader>
+          {detailsHeader}
 
           {isLoading ? (
             <div className="p-6 sm:p-0 space-y-6">
               <Skeleton className="h-[200px] w-full rounded-[24px]" />
               <Skeleton className="h-[400px] w-full rounded-[24px]" />
             </div>
-          ) : !receipt ? (
-            <div className="p-6 sm:p-0 flex items-center justify-center h-full text-zinc-500">
-              Receipt not found or failed to load.
+          ) : isNotFound || (!isLoading && !isError && !receipt) ? (
+            <div className="flex h-full items-center justify-center p-6 text-zinc-500 sm:p-0">
+              Receipt not found.
             </div>
-          ) : (
+          ) : isError ? (
+            <div className="p-6 sm:p-0">
+              <QueryErrorPanel
+                compact
+                title="Could not load receipt"
+                error={error}
+                fallback="Could not load this receipt. Try again."
+                onRetry={() => {
+                  void refetch();
+                }}
+              />
+            </div>
+          ) : receipt ? (
             <div className="flex flex-col items-center w-full h-full sm:p-4 overflow-auto overscroll-contain gap-4 px-6 sm:px-0 pb-6">
               <AdjustmentSummary
                 adjustment={receipt.adjustment}
@@ -394,7 +429,7 @@ export function ReceiptDetailsSheet({
                 onOpenReceipt={onOpenReceipt}
               />
               {dynamicQrUrl ? (
-                <div className="w-full max-w-[380px] min-w-[320px] rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                <div className="w-full max-w-[380px] min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                   <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     Receipt link
                   </div>
@@ -412,7 +447,7 @@ export function ReceiptDetailsSheet({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 shrink-0 gap-1.5 px-2"
+                      className="h-11 min-h-11 shrink-0 gap-1.5 px-2 sm:h-8 sm:min-h-8"
                       asChild
                     >
                       <a
@@ -428,7 +463,7 @@ export function ReceiptDetailsSheet({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 shrink-0 gap-1.5 px-2"
+                      className="h-11 min-h-11 shrink-0 gap-1.5 px-2 sm:h-8 sm:min-h-8"
                       onClick={copyReceiptLink}
                     >
                       {copied ? (
@@ -444,7 +479,7 @@ export function ReceiptDetailsSheet({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-8 shrink-0 gap-1.5 px-2"
+                          className="h-11 min-h-11 shrink-0 gap-1.5 px-2 sm:h-8 sm:min-h-8"
                           disabled={downloading}
                         >
                           <Download className="size-3.5" />
@@ -558,7 +593,7 @@ export function ReceiptDetailsSheet({
               ) : null}
 
               {installment ? (
-                <div className="flex w-full max-w-[380px] min-w-[320px] flex-col gap-4">
+                <div className="flex w-full max-w-[380px] min-w-0 flex-col gap-4">
                   <ReceiptDocumentsSwitcher
                     documents={documents}
                     value={selectedDocumentKind}
@@ -682,7 +717,7 @@ export function ReceiptDetailsSheet({
               ) : null}
 
               {!installment ? (
-              <div className="w-full max-w-[380px] min-w-[320px] flex flex-col filter drop-shadow-[0_20px_25px_rgba(0,0,0,0.15)] transition-all duration-300">
+              <div className="w-full max-w-[380px] min-w-0 flex flex-col filter drop-shadow-[0_20px_25px_rgba(0,0,0,0.15)] transition-all duration-300">
                 <div
                   className="bg-white text-zinc-900 w-full rounded-t-[20px] p-8 pb-6 relative transition-all"
                   style={{
@@ -984,9 +1019,25 @@ export function ReceiptDetailsSheet({
                 </div>
               ) : null}
             </div>
-          )}
-        </SheetContent>
-      </Sheet>
+          ) : null}
+    </>
+  );
+
+  return (
+    <>
+      {isMobile ? (
+        <Drawer open={!!receiptId} onOpenChange={onOpenChange}>
+          <DrawerContent className="max-h-[92vh] overflow-y-auto bg-slate-50 p-0">
+            {detailsBody}
+          </DrawerContent>
+        </Drawer>
+      ) : (
+        <Sheet open={!!receiptId} onOpenChange={onOpenChange}>
+          <SheetContent className="w-full overflow-y-auto border-l-0 bg-slate-50 p-0 shadow-2xl sm:max-w-md sm:p-6">
+            {detailsBody}
+          </SheetContent>
+        </Sheet>
+      )}
 
       <Dialog open={recordOpen} onOpenChange={setRecordOpen}>
         <DialogContent>

@@ -36,6 +36,7 @@ import { QRCodeCanvas } from "qrcode.react";
 import { useExpandableScreen } from "@/components/ui/expandable-screen";
 import { rewritePortalUrl } from "@/lib/portal-public-url";
 import { usePortalPublicOrigin } from "@/lib/use-portal-public-origin";
+import { toast } from "@/components/ui/sonner";
 
 export default function ConversionDialog({
   onClose,
@@ -150,47 +151,62 @@ export default function ConversionDialog({
     },
   });
 
-  function copyLink() {
-    if (!dynamicQrUrl) return;
-    navigator.clipboard.writeText(dynamicQrUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const receiptLink = dynamicQrUrl;
+  const canCopyLink = Boolean(receiptLink);
+  const canShare = Boolean(receiptLink || imgUrl);
+
+  async function copyLink() {
+    if (!receiptLink) {
+      toast.error("Receipt link is not ready yet.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(receiptLink);
+      setCopied(true);
+      toast.success("Receipt link copied");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Could not copy the receipt link.");
+    }
   }
 
   const handleShare = async () => {
+    if (!canShare) {
+      toast.error("Nothing to share yet.");
+      return;
+    }
     if (navigator.share) {
       try {
-        if (receiptData) {
-          // Share the URL if it was provided
+        if (receiptLink) {
           await navigator.share({
-            title: "Your SafeReceipt",
+            title: "Your SafeReceipts receipt",
             text: "Here is your digital receipt",
-            url: dynamicQrUrl,
+            url: receiptLink,
           });
         } else {
-          // Fallback to sharing the image if no URL is provided
           const blob = await (await fetch(imgUrl)).blob();
           const file = new File([blob], "receipt.png", { type: blob.type });
           await navigator.share({ title: "Receipt", files: [file] });
         }
       } catch (error) {
-        console.log("Error sharing", error);
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        toast.error("Could not share this receipt.");
+      }
+    } else if (receiptLink) {
+      try {
+        await navigator.clipboard.writeText(receiptLink);
+        toast.success("Sharing is not supported. Link copied instead.");
+      } catch {
+        toast.error("Sharing is not supported on this device.");
       }
     } else {
-      // Fallback for browsers that don't support native share
-      if (receiptData) {
-        navigator.clipboard.writeText(dynamicQrUrl).then(() => {
-          alert("Sharing not supported. Link copied to clipboard instead!");
-        });
-      } else {
-        alert("Sharing is not supported on this device/browser.");
-      }
+      toast.error("Sharing is not supported on this device.");
     }
   };
 
   const handleDownloadImage = () => {
     const link = document.createElement("a");
-    link.download = `SafeReceipt-${Date.now()}.png`;
+    link.download = `SafeReceipts-${Date.now()}.png`;
     link.href = imgUrl;
     link.click();
   };
@@ -257,7 +273,7 @@ export default function ConversionDialog({
       await downloadReceiptPdf(receiptData, {
         qrDataUrl,
         showQr: !!dynamicQrUrl,
-        filename: `SafeReceipt-${Date.now()}.pdf`,
+        filename: `SafeReceipts-${Date.now()}.pdf`,
       });
     } catch (e) {
       console.error("Failed to generate PDF", e);
@@ -351,6 +367,7 @@ export default function ConversionDialog({
             icon={<Share2 className="size-4" />}
             label="Share"
             onClick={handleShare}
+            disabled={!canShare}
           />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -387,7 +404,10 @@ export default function ConversionDialog({
               )
             }
             label={copied ? "Copied!" : "Copy Link"}
-            onClick={copyLink}
+            onClick={() => {
+              void copyLink();
+            }}
+            disabled={!canCopyLink}
           />
         </div>
 
@@ -574,15 +594,18 @@ function ActionButton({
   icon,
   label,
   onClick,
+  disabled = false,
 }: {
   icon: React.ReactNode;
   label: string;
   onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
-      className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-3.5 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-white/8 dark:bg-white/4 dark:text-white/60 dark:hover:border-white/15 dark:hover:bg-white/8 dark:hover:text-white"
+      disabled={disabled}
+      className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-3.5 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/8 dark:bg-white/4 dark:text-white/60 dark:hover:border-white/15 dark:hover:bg-white/8 dark:hover:text-white"
     >
       {icon}
       <span className="text-[12px] font-medium">{label}</span>
