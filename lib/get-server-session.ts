@@ -68,14 +68,21 @@ async function persistSessionCookies(response: Response) {
   }
 }
 
+const SESSION_TIMEOUT_MS = 20_000;
+
+export type ServerSessionResult =
+  | { status: "signed-in"; session: Session }
+  | { status: "signed-out" }
+  | { status: "unavailable" };
+
 async function fetchServerSession(
   disableCookieCache: boolean,
-): Promise<Session | null> {
+): Promise<ServerSessionResult> {
   const headersList = await headers();
   const cookieHeader = headersList.get("cookie");
 
   // If there's no cookie, the user definitely isn't logged in
-  if (!cookieHeader) return null;
+  if (!cookieHeader) return { status: "signed-out" };
 
   const cacheQuery = disableCookieCache ? "?disableCookieCache=true" : "";
 
@@ -90,24 +97,37 @@ async function fetchServerSession(
         },
         // Ensure we don't cache this request, as sessions are dynamic
         cache: "no-store",
+        signal: AbortSignal.timeout(SESSION_TIMEOUT_MS),
       },
     );
 
-    await persistSessionCookies(response);
-
-    if (!response.ok) {
-      return null;
+    if (!response.ok && response.status !== 401) {
+      console.error(`Session check unavailable: HTTP ${response.status}`);
+      return { status: "unavailable" };
     }
 
-    const sessionData = await response.json();
-    return sessionData; // Returns { user, session }
+    await persistSessionCookies(response);
+
+    if (response.status === 401) return { status: "signed-out" };
+
+    const sessionData = (await response.json()) as Session | null;
+    if (sessionData === null) return { status: "signed-out" };
+    if (!sessionData?.user) {
+      console.error("Session check returned an unexpected response");
+      return { status: "unavailable" };
+    }
+    return { status: "signed-in", session: sessionData };
   } catch (error) {
     console.error("Session fetch failed:", error);
-    return null;
+    return { status: "unavailable" };
   }
 }
 
-export const getServerSession = cache(() => fetchServerSession(false));
+/** For public pages, which still render when the session can't be checked. */
+export const getServerSession = cache(async (): Promise<Session | null> => {
+  const result = await fetchServerSession(false);
+  return result.status === "signed-in" ? result.session : null;
+});
 
 /** Reads the user from the database, skipping Better Auth's short-lived session cookie. */
 export const getFreshServerSession = cache(() => fetchServerSession(true));

@@ -17,6 +17,7 @@ export function QueryErrorPanel({
   error,
   fallback,
   onRetry,
+  isRetrying = false,
   compact = false,
   className,
 }: {
@@ -24,6 +25,7 @@ export function QueryErrorPanel({
   error?: unknown;
   fallback: string;
   onRetry: () => void;
+  isRetrying?: boolean;
   compact?: boolean;
   className?: string;
 }) {
@@ -53,11 +55,14 @@ export function QueryErrorPanel({
       <Button
         variant="outline"
         onClick={onRetry}
+        disabled={isRetrying}
         className="mt-4 gap-2"
         size={compact ? "sm" : "default"}
       >
-        <RotateCcw className="h-4 w-4" />
-        Retry
+        <RotateCcw
+          className={cn("h-4 w-4", isRetrying && "motion-safe:animate-spin")}
+        />
+        {isRetrying ? "Retrying…" : "Retry"}
       </Button>
     </div>
   );

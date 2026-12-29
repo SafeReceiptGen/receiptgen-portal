@@ -13,15 +13,17 @@ import { shakeForm } from "../shake-form";
 
 export default function Login({
   passwordUpdated = false,
+  initialError = null,
 }: {
   passwordUpdated?: boolean;
+  initialError?: string | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const leftPanelRef = useRef<HTMLDivElement>(null);
   const rightPanelRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(initialError);
   const navigate = useRouter();
 
   useGSAP(
@@ -109,6 +111,7 @@ export default function Login({
       await authClient.signIn.social({
         provider: "google",
         callbackURL: `${appOrigin}/onboarding`,
+        errorCallbackURL: `${appOrigin}/login`,
       });
     } catch (err: unknown) {
       setAuthError(

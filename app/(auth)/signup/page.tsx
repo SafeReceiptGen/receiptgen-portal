@@ -148,11 +148,14 @@ export default function Signup() {
     setAuthError(null);
 
     try {
+      const appOrigin = (
+        process.env.NEXT_PUBLIC_APP_URL || "https://getsafereceipts.com"
+      ).replace(/\/$/, "");
+
       await authClient.signIn.social({
         provider: "google",
-        callbackURL:
-          (process.env.NEXT_PUBLIC_APP_URL || "https://getsafereceipts.com") +
-          "/onboarding",
+        callbackURL: `${appOrigin}/onboarding`,
+        errorCallbackURL: `${appOrigin}/login`,
       });
     } catch (err: unknown) {
       trackEvent("sign_up_error", {
