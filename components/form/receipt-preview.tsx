@@ -10,12 +10,17 @@ interface ReceiptPreviewProps {
   ref: React.Ref<HTMLDivElement>;
   /** Only show QR when the user is authenticated and a real qrUrl exists from the server */
   showQr?: boolean;
+  /** Builder preview: hide Paid in Full until the draft has items. */
+  draft?: boolean;
+  isAuthenticated?: boolean;
 }
 
 export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   data,
   ref,
   showQr = false,
+  draft = false,
+  isAuthenticated = false,
 }) => {
   const model = useMemo(() => receiptDataToCardModel(data), [data]);
 
@@ -54,9 +59,19 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             ))}
           </div>
           <p className="text-center text-[8px] font-medium uppercase leading-tight tracking-wide text-slate-400">
-            QR on
-            <br />
-            sign in
+            {isAuthenticated ? (
+              <>
+                QR appears
+                <br />
+                after you generate
+              </>
+            ) : (
+              <>
+                QR on
+                <br />
+                sign in
+              </>
+            )}
           </p>
         </div>
       )}
@@ -72,7 +87,11 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
       */}
       <div id="receipt-capture-target" ref={ref} className="rounded-[24px] p-4">
         <div className="relative my-auto flex w-full min-w-[320px] max-w-[380px] flex-col filter drop-shadow-[0_20px_25px_rgba(0,0,0,0.25)] transition-all duration-300">
-          <ReceiptCard model={model} footerSlot={footerSlot} />
+          <ReceiptCard
+            model={model}
+            footerSlot={footerSlot}
+            hidePaymentStatus={draft && data.items.length === 0}
+          />
         </div>
       </div>
     </div>

@@ -70,13 +70,13 @@ export default async function DigitalReceiptPage({
           <div className="flex shrink-0 items-center justify-center gap-2">
             <Image
               src="/logo.jpg"
-              alt="SafeReceipt Logo"
+              alt="SafeReceipts Logo"
               width={20}
               height={20}
               className="rounded"
             />
             <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
-              SafeReceipt
+              SafeReceipts
             </span>
           </div>
           <div className="flex flex-1 justify-end" />

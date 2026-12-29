@@ -16,6 +16,16 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
+import { QueryErrorPanel } from "@/components/dashboard/query-error-panel";
+import { ReceiptFormTrigger } from "@/components/form/receipt-form-trigger";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { getFiltersStateParser } from "@/lib/parsers";
 
 export function ReceiptsDashboardClient() {
   const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(1));
@@ -23,14 +33,20 @@ export function ReceiptsDashboardClient() {
   const [searchParam, setSearchParam] = useQueryState("search", parseAsString);
 
   const [receiptId, setReceiptId] = useQueryState("receiptId", parseAsString);
-  const [filtersStr] = useQueryState("filters");
+  const [filters, setFilters] = useQueryState(
+    "filters",
+    getFiltersStateParser().withDefault([]),
+  );
 
-  const [draft, setDraft] = useState(searchParam ?? "");
+  const urlSearch = searchParam ?? "";
+  const [draft, setDraft] = useState(urlSearch);
+  const [syncedSearch, setSyncedSearch] = useState(urlSearch);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    setDraft(searchParam ?? "");
-  }, [searchParam]);
+  if (urlSearch !== syncedSearch) {
+    setSyncedSearch(urlSearch);
+    setDraft(urlSearch);
+  }
 
   useEffect(
     () => () => {
@@ -61,60 +77,67 @@ export function ReceiptsDashboardClient() {
 
   // Parse filters from the URL to pass to the API
   const parsedFilters = useMemo(() => {
-    if (!filtersStr) return {};
-    try {
-      const arr = filtersStr as unknown as any[] | null;
-      const apiParams: Record<string, string> = {};
+    const apiParams: Record<string, string> = {};
 
-      arr?.forEach((f: any) => {
-        // Handle Date Ranges
-        if (f.id === "date" && Array.isArray(f.value) && f.value.length === 2) {
-          apiParams.from = new Date(Number(f.value[0])).toISOString();
-          apiParams.to = new Date(Number(f.value[1])).toISOString();
-        }
-        // Handle Text Search (Receipt Number)
-        else if (f.id === "receiptNumber") {
-          apiParams.search = f.value;
-        }
-        // Outstanding balances shortcut
-        else if (f.id === "paymentStatus" && f.value === "outstanding") {
-          apiParams.outstanding = "true";
-        }
-        // Handle Selects / Direct Matches (Store, Status, Payment Method)
-        else {
-          apiParams[f.id] = f.value;
-        }
-      });
-      return apiParams;
-    } catch {
-      return {};
-    }
-  }, [filtersStr]);
+    filters.forEach((f) => {
+      // Handle Date Ranges
+      if (f.id === "date" && Array.isArray(f.value) && f.value.length === 2) {
+        apiParams.from = new Date(Number(f.value[0])).toISOString();
+        apiParams.to = new Date(Number(f.value[1])).toISOString();
+      }
+      // Outstanding balances shortcut
+      else if (f.id === "paymentStatus" && f.value === "outstanding") {
+        apiParams.outstanding = "true";
+      }
+      // Ignore leftover receipt-number filters; page search is the only text search.
+      else if (f.id === "receiptNumber") {
+        return;
+      }
+      // Handle Selects / Direct Matches (Store, Status, Payment Method)
+      else if (f.id && f.value != null) {
+        apiParams[f.id] = Array.isArray(f.value)
+          ? f.value.join(",")
+          : String(f.value);
+      }
+    });
+    return apiParams;
+  }, [filters]);
 
   const listParams = useMemo(() => {
-    const { search: columnSearch, ...restParsed } = parsedFilters;
-    const effectiveSearch =
-      (searchParam?.trim() || columnSearch || "").trim() || undefined;
+    const effectiveSearch = searchParam?.trim() || undefined;
     return {
       page,
       limit: perPage,
-      ...restParsed,
+      ...parsedFilters,
       ...(effectiveSearch ? { search: effectiveSearch } : {}),
     };
   }, [parsedFilters, page, perPage, searchParam]);
 
   const { data: stores } = useQuery(storesQueryOptions);
 
-  const { data, isLoading, isError } = useQuery(
+  const { data, isLoading, isError, error, refetch } = useQuery(
     receiptsListQueryOptions(listParams),
   );
 
-  if (isError) throw new Error("Failed to fetch receipts");
+  const hasSearch = Boolean(listParams.search);
+  const hasFilters = Object.keys(parsedFilters).length > 0;
+  const hasActiveQuery = hasSearch || hasFilters;
+  const hasNoRows = !isLoading && (data?.data?.length ?? 0) === 0;
 
-  const showNoMatching =
-    !isLoading &&
-    (data?.data?.length ?? 0) === 0 &&
-    Boolean(listParams.search);
+  const showNoMatching = !isError && hasNoRows && hasActiveQuery;
+
+  const showEmptyReceipts = !isError && hasNoRows && !hasActiveQuery;
+
+  const noMatchDescription = hasSearch
+    ? `No receipts match “${listParams.search}”.`
+    : "No receipts match the current filters.";
+
+  const clearFilters = () => {
+    setDraft("");
+    void setSearchParam(null);
+    void setFilters(null);
+    void setPage(1);
+  };
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
@@ -156,16 +179,63 @@ export function ReceiptsDashboardClient() {
               aria-label="Search receipts"
             />
           </div>
-          <ReceiptsTable
-            data={data?.data ?? []}
-            pageCount={data?.meta?.totalPages ?? 1}
-            isLoading={isLoading}
-            stores={stores}
-            onRowClick={(id: string) => setReceiptId(id)}
-            emptyMessage={
-              showNoMatching ? "No matching receipts found" : undefined
-            }
-          />
+          {isError ? (
+            <QueryErrorPanel
+              title="Could not load receipts"
+              error={error}
+              fallback="Could not load receipts. Try again."
+              onRetry={() => {
+                void refetch();
+              }}
+            />
+          ) : showEmptyReceipts ? (
+            <Empty className="min-h-[280px] rounded-2xl border-2 border-dashed bg-muted/10">
+              <EmptyContent>
+                <EmptyTitle>No receipts yet</EmptyTitle>
+                <EmptyDescription>
+                  Issue a receipt and it will appear here.
+                </EmptyDescription>
+                <div className="mt-4">
+                  <ReceiptFormTrigger />
+                </div>
+              </EmptyContent>
+            </Empty>
+          ) : showNoMatching ? (
+            <>
+              <ReceiptsTable
+                data={[]}
+                pageCount={data?.meta?.totalPages ?? 1}
+                isLoading={false}
+                stores={stores}
+                onRowClick={(id: string) => setReceiptId(id)}
+                hideTable
+              />
+              <Empty className="min-h-[280px] rounded-2xl border-2 border-dashed bg-muted/10">
+                <EmptyContent>
+                  <EmptyTitle>No matching receipts</EmptyTitle>
+                  <EmptyDescription>{noMatchDescription}</EmptyDescription>
+                  <div className="mt-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={clearFilters}
+                    >
+                      Clear filters
+                    </Button>
+                  </div>
+                </EmptyContent>
+              </Empty>
+            </>
+          ) : (
+            <ReceiptsTable
+              data={data?.data ?? []}
+              pageCount={data?.meta?.totalPages ?? 1}
+              isLoading={isLoading}
+              stores={stores}
+              onRowClick={(id: string) => setReceiptId(id)}
+            />
+          )}
         </CardContent>
       </Card>
 

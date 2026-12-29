@@ -28,6 +28,8 @@ export type ReceiptCardProps = {
   /** Optional footer slot (e.g. QR on PNG/preview). Live page omits this. */
   footerSlot?: ReactNode;
   className?: string;
+  /** Draft preview with no items: hide the payment status pill. */
+  hidePaymentStatus?: boolean;
 };
 
 function ReceiptLineList({
@@ -135,7 +137,12 @@ function sectionTitle(label: string) {
  * Shared torn-receipt card used by the public receipt page and the builder
  * preview (PNG capture). PDF recreates this layout in react-pdf separately.
  */
-export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) {
+export function ReceiptCard({
+  model,
+  footerSlot,
+  className,
+  hidePaymentStatus = false,
+}: ReceiptCardProps) {
   const subtotal = model.items.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0,
@@ -144,7 +151,11 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
   const total = Math.max(0, subtotal - loyaltyDiscount);
   const hasPolicy = model.returnWindow !== "No returns";
   const returnDeadlineLabel = formatReturnDeadline(model.returnDeadline);
-  const brandName = model.retailerName.trim() || "Store";
+  const hasBrandName = Boolean(model.retailerName.trim());
+  const brandName = hasBrandName ? model.retailerName.trim() : "Store name";
+  const receiptNumberLabel = model.receiptNumber.trim()
+    ? `Receipt No. ${model.receiptNumber}`
+    : "Assigned when issued";
   const location = model.storeLocation?.trim();
   const showLocation = !!location && location !== brandName;
   const paymentStatus = model.paymentStatus;
@@ -174,7 +185,12 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
                 height: RECEIPT_LOGO_SLOT_PX,
               }}
             />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1
+              className={cn(
+                "text-2xl font-bold tracking-tight",
+                hasBrandName ? "text-slate-900" : "text-slate-400",
+              )}
+            >
               {brandName}
             </h1>
             {showLocation ? (
@@ -195,7 +211,7 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
 
           <div className="text-right leading-tight">
             <p className="text-sm font-medium text-slate-500">
-              Receipt No. {model.receiptNumber}
+              {receiptNumberLabel}
             </p>
             <p className="mt-2 text-sm text-slate-400">
               {format(new Date(model.purchasedAt), "MMM d, yyyy")}
@@ -218,35 +234,37 @@ export function ReceiptCard({ model, footerSlot, className }: ReceiptCardProps) 
             </p>
           ) : null}
 
-          <div className="mb-5 flex justify-center">
-            <div
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full px-5 py-2",
-                paymentStatus === "paid_in_full" && "bg-emerald-100",
-                paymentStatus === "partially_paid" && "bg-amber-100",
-                paymentStatus === "unpaid" && "bg-rose-100",
-              )}
-            >
+          {hidePaymentStatus ? null : (
+            <div className="mb-5 flex justify-center">
               <div
                 className={cn(
-                  "h-2.5 w-2.5 rounded-full",
-                  paymentStatus === "paid_in_full" && "bg-emerald-500",
-                  paymentStatus === "partially_paid" && "bg-amber-500",
-                  paymentStatus === "unpaid" && "bg-rose-500",
-                )}
-              />
-              <span
-                className={cn(
-                  "text-sm font-bold uppercase tracking-wide",
-                  paymentStatus === "paid_in_full" && "text-emerald-700",
-                  paymentStatus === "partially_paid" && "text-amber-800",
-                  paymentStatus === "unpaid" && "text-rose-700",
+                  "inline-flex items-center gap-2 rounded-full px-5 py-2",
+                  paymentStatus === "paid_in_full" && "bg-emerald-100",
+                  paymentStatus === "partially_paid" && "bg-amber-100",
+                  paymentStatus === "unpaid" && "bg-rose-100",
                 )}
               >
-                {formatReceiptPaymentStatusLabel(paymentStatus)}
-              </span>
+                <div
+                  className={cn(
+                    "h-2.5 w-2.5 rounded-full",
+                    paymentStatus === "paid_in_full" && "bg-emerald-500",
+                    paymentStatus === "partially_paid" && "bg-amber-500",
+                    paymentStatus === "unpaid" && "bg-rose-500",
+                  )}
+                />
+                <span
+                  className={cn(
+                    "text-sm font-bold uppercase tracking-wide",
+                    paymentStatus === "paid_in_full" && "text-emerald-700",
+                    paymentStatus === "partially_paid" && "text-amber-800",
+                    paymentStatus === "unpaid" && "text-rose-700",
+                  )}
+                >
+                  {formatReceiptPaymentStatusLabel(paymentStatus)}
+                </span>
+              </div>
             </div>
-          </div>
+          )}
 
           <h2 className="text-lg font-bold text-slate-900">
             {`Thank you for your purchase${model.customerName ? `, ${model.customerName}` : ""}!`}

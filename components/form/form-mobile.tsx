@@ -45,6 +45,16 @@ import { formatReceiptPaymentStatusLabel } from "@/lib/receipt-display-labels";
 import { CustomerPicker } from "./customer-picker";
 import { RedeemRewardControl } from "./redeem-reward-control";
 import { draftPayableTotal } from "@/lib/loyalty-redeem";
+import { StorePickerStatus } from "./store-picker-status";
+import {
+  validateReceiptDraftStep,
+  type ReceiptDraftStep,
+} from "@/lib/receipt-draft-validation";
+import {
+  fieldErrorMessage,
+  mobileStepForTab,
+  receiptErrorTarget,
+} from "@/lib/receipt-field-errors";
 
 interface MobileWizardProps {
   data: ReceiptData;
@@ -60,6 +70,8 @@ interface MobileWizardProps {
   guestSaved: boolean;
   userStores: Store[];
   storesLoading: boolean;
+  storesError?: boolean;
+  onRetryStores?: () => void;
 }
 
 const STEPS = [
@@ -107,8 +119,29 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
   guestSaved,
   userStores,
   storesLoading,
+  storesError = false,
+  onRetryStores,
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
+  const [stepError, setStepError] = useState<string | null>(null);
+  const fieldErrors = actionState.errors;
+  const generateError =
+    !actionState.success && actionState.message
+      ? receiptErrorTarget(actionState)
+      : null;
+  const generateErrorKey = generateError
+    ? `${generateError.tab}:${generateError.message}`
+    : null;
+  const [handledGenerateErrorKey, setHandledGenerateErrorKey] = useState<
+    string | null
+  >(null);
+  if (generateErrorKey !== handledGenerateErrorKey) {
+    setHandledGenerateErrorKey(generateErrorKey);
+    if (generateError) {
+      setCurrentStep(mobileStepForTab(generateError.tab));
+      setStepError(generateError.message);
+    }
+  }
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [moneyDrafts, setMoneyDrafts] = useState<Record<string, string>>({});
   const { isExiting, isOpening } = useExpandableScreen();
@@ -130,7 +163,13 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
   const isPolicyDisabled = !!data.storeId;
 
   useEffect(() => {
-    if (!isAuthenticated || storesLoading || userStores.length !== 1) return;
+    if (
+      !isAuthenticated ||
+      storesLoading ||
+      storesError ||
+      userStores.length !== 1
+    )
+      return;
     if (dataRef.current.storeId) return;
     const s = userStores[0];
     const policy = s.returnPolicy;
@@ -155,7 +194,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
         refundType: mapRefundType(policy.refundType),
       }),
     });
-  }, [isAuthenticated, storesLoading, userStores, onChange]);
+  }, [isAuthenticated, storesLoading, storesError, userStores, onChange]);
 
   const handleChange = (field: keyof ReceiptData, value: any) => {
     onChange({ ...data, [field]: value });
@@ -345,21 +384,52 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
   const moneyInputValue = (key: string, committed: number) =>
     moneyDrafts[key] !== undefined ? moneyDrafts[key] : committed;
 
+  const storesLoaded = !storesLoading && !storesError;
+  const draftValidationOptions = {
+    isAuthenticated,
+    storesLoaded,
+    storeCount: userStores.length,
+    storesError,
+  };
+
+  const validateStep = (step: ReceiptDraftStep) =>
+    validateReceiptDraftStep(data, step, draftValidationOptions);
+
   const nextStep = () => {
+    const stepId = STEPS[currentStep]?.id as ReceiptDraftStep | undefined;
+    if (!stepId) return;
+    const error = validateStep(stepId);
+    if (error) {
+      setStepError(error);
+      return;
+    }
+    setStepError(null);
     if (currentStep < STEPS.length - 1) setCurrentStep((c) => c + 1);
   };
 
   const prevStep = () => {
+    setStepError(null);
     if (currentStep > 0) setCurrentStep((c) => c - 1);
+  };
+
+  const guardPreviewSubmit = (event?: { preventDefault: () => void }) => {
+    const error = validateStep("preview");
+    if (error) {
+      event?.preventDefault();
+      setStepError(error);
+      return false;
+    }
+    setStepError(null);
+    return true;
   };
 
   return (
     <div className="flex w-full md:hidden flex-col h-full min-h-0 overflow-hidden">
       {/* Step Progress Header */}
-      <div className="shrink-0 border-b border-slate-200 bg-white/80 px-6 pt-6 pb-3 backdrop-blur dark:border-white/10 dark:bg-[#061124]/80">
+      <div className="shrink-0 border-b border-slate-200 bg-white/80 px-6 pt-6 pb-3 pr-16 backdrop-blur dark:border-white/10 dark:bg-[#061124]/80">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
-            SafeReceipt
+            SafeReceipts
           </h1>
           <span className="text-xs font-mono text-slate-500 dark:text-white/50">
             Step {currentStep + 1}/{STEPS.length}
@@ -369,12 +439,12 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
           {STEPS.map((step, idx) => (
             <div
               key={step.id}
-              className={`h-full rounded-full flex-1 transition-all duration-300 ${idx <= currentStep ? "bg-blue-500" : "bg-slate-200 dark:bg-white/10"}`}
+              className={`h-full rounded-full flex-1 transition-all duration-150 motion-reduce:transition-none ${idx <= currentStep ? "bg-blue-500" : "bg-slate-200 dark:bg-white/10"}`}
             />
           ))}
         </div>
         <div className="mt-4 flex justify-between items-center">
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight animate-in slide-in-from-left-2 duration-300 key={currentStep} dark:text-white">
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight animate-in fade-in duration-150 motion-reduce:animate-none dark:text-white">
             {STEPS[currentStep].title}
           </h2>
         </div>
@@ -384,7 +454,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-6">
         {currentStep === 0 && (
           <div
-            className={`space-y-6 ${!isExiting && !isOpening ? "animate-in slide-in-from-right fade-in duration-300" : ""}`}
+            className={`space-y-6 ${!isExiting && !isOpening ? "animate-in fade-in duration-150 motion-reduce:animate-none" : ""}`}
           >
             {/* Store picker — authenticated users */}
             {isAuthenticated && (
@@ -393,11 +463,14 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                   <StoreIcon size={13} />
                   Your Store
                 </Label>
-                {storesLoading ? (
-                  <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-white/35">
-                    <div className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
-                    Loading stores…
-                  </div>
+                {storesLoading || storesError || userStores.length === 0 ? (
+                  <StorePickerStatus
+                    storesLoading={storesLoading}
+                    storesError={storesError}
+                    storeCount={userStores.length}
+                    onRetryStores={onRetryStores}
+                    loadingLabel="Loading stores…"
+                  />
                 ) : userStores.length > 0 ? (
                   <div className="relative">
                     <select
@@ -451,11 +524,10 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                       className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40"
                     />
                   </div>
-                ) : (
-                  <p className="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-sm text-slate-400 dark:border-white/10 dark:text-white/30">
-                    No stores yet — fill in the fields below.
-                  </p>
-                )}
+                ) : null}
+                {generateError?.field === "storeId" ? (
+                  <p className="text-xs text-destructive">{generateError.message}</p>
+                ) : null}
               </div>
             )}
 
@@ -529,8 +601,19 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                 value={data.customerName || ""}
                 onChange={(e) => handleChange("customerName", e.target.value)}
                 placeholder="e.g. Emma Doe"
+                aria-invalid={Boolean(
+                  fieldErrorMessage(fieldErrors, "customerName") ||
+                    generateError?.field === "customerName",
+                )}
                 className="w-full rounded-xl bg-slate-50 border-slate-200 p-4 text-lg text-slate-900 placeholder:text-slate-400 focus-visible:ring-blue-400 focus-visible:ring-offset-0 focus-visible:border-blue-400 dark:bg-white/5 dark:border-white/10 dark:text-white dark:placeholder:text-white/35"
               />
+              {fieldErrorMessage(fieldErrors, "customerName") ||
+              generateError?.field === "customerName" ? (
+                <p className="text-xs text-destructive">
+                  {fieldErrorMessage(fieldErrors, "customerName") ||
+                    generateError?.message}
+                </p>
+              ) : null}
             </div>
             <div className="space-y-2">
               <Label className="text-sm text-slate-600 dark:text-white/70">
@@ -543,8 +626,19 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                   handleChange("customerPhone", e.target.value)
                 }
                 placeholder="e.g. +233 24 444 4444"
+                aria-invalid={Boolean(
+                  fieldErrorMessage(fieldErrors, "customerPhone") ||
+                    generateError?.field === "customerPhone",
+                )}
                 className="w-full rounded-xl bg-slate-50 border-slate-200 p-4 text-lg text-slate-900 placeholder:text-slate-400 focus-visible:ring-blue-400 focus-visible:ring-offset-0 focus-visible:border-blue-400 dark:bg-white/5 dark:border-white/10 dark:text-white dark:placeholder:text-white/35"
               />
+              {fieldErrorMessage(fieldErrors, "customerPhone") ||
+              generateError?.field === "customerPhone" ? (
+                <p className="text-xs text-destructive">
+                  {fieldErrorMessage(fieldErrors, "customerPhone") ||
+                    generateError?.message}
+                </p>
+              ) : null}
             </div>
             <RedeemRewardControl
               data={data}
@@ -657,15 +751,21 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                     <span
                       className={cn(
                         "rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide",
-                        paymentStatus === "paid_in_full" &&
-                          "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-                        paymentStatus === "partially_paid" &&
+                        data.items.length === 0
+                          ? "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-white/50"
+                          : paymentStatus === "paid_in_full" &&
+                              "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+                        data.items.length > 0 &&
+                          paymentStatus === "partially_paid" &&
                           "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-                        paymentStatus === "unpaid" &&
+                        data.items.length > 0 &&
+                          paymentStatus === "unpaid" &&
                           "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
                       )}
                     >
-                      {formatReceiptPaymentStatusLabel(paymentStatus)}
+                      {data.items.length === 0
+                        ? "Add items to calculate"
+                        : formatReceiptPaymentStatusLabel(paymentStatus)}
                     </span>
                   </div>
                   {data.amountPaidTouched ? (
@@ -691,7 +791,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
 
         {currentStep === 1 && (
           <div
-            className={`space-y-5 ${!isExiting && !isOpening ? "animate-in slide-in-from-right fade-in duration-300" : ""}`}
+            className={`space-y-5 ${!isExiting && !isOpening ? "animate-in fade-in duration-150 motion-reduce:animate-none" : ""}`}
           >
             {/* ── Saved Products Strip ───────────────────────────────── */}
             {isAuthenticated && data.storeId && (
@@ -720,6 +820,20 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                 <div className="border-b border-slate-100 dark:border-white/8" />
               </div>
             )}
+
+            {data.items.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center dark:border-white/10">
+                <p className="text-base font-semibold text-slate-900 dark:text-white">
+                  Add the first item
+                </p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-white/50">
+                  Add at least one product before continuing.
+                </p>
+              </div>
+            ) : null}
+            {generateError?.tab === "items" ? (
+              <p className="text-xs text-destructive">{generateError.message}</p>
+            ) : null}
 
             {/* ── Added Items ────────────────────────────────────────── */}
             {data.items.map((item) => (
@@ -913,14 +1027,15 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
               onClick={() => addItem()}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-4 text-slate-600 transition-colors hover:bg-slate-50 active:scale-95 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/4"
             >
-              <Plus size={20} /> Add Another Item
+              <Plus size={20} />{" "}
+              {data.items.length === 0 ? "Add Item" : "Add another item"}
             </button>
           </div>
         )}
 
         {currentStep === 2 && (
           <div
-            className={`space-y-6 ${!isExiting && !isOpening ? "animate-in slide-in-from-right fade-in duration-300" : ""}`}
+            className={`space-y-6 ${!isExiting && !isOpening ? "animate-in fade-in duration-150 motion-reduce:animate-none" : ""}`}
           >
             {isPolicyDisabled && (
               <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700 flex gap-3 items-start dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-400">
@@ -1032,6 +1147,8 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <ReceiptPreview
               data={data}
               ref={ref}
+              draft
+              isAuthenticated={isAuthenticated}
               showQr={
                 isAuthenticated &&
                 !!(data.qrCodeToken?.trim() || data.qrUrl?.trim())
@@ -1044,17 +1161,22 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
       {/* Navigation Footer */}
       <div className="shrink-0 border-t border-slate-200 bg-white/90 p-4 backdrop-blur dark:border-white/10 dark:bg-[#061124]/90">
         {/* Error message */}
-        {actionState.message && !actionState.success && (
+        {stepError ? (
+          <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400">
+            {stepError}
+          </div>
+        ) : actionState.message && !actionState.success ? (
           <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400">
             {actionState.message}
           </div>
-        )}
+        ) : null}
         <div className="flex gap-3">
           {currentStep > 0 && (
             <button
               type="button"
               onClick={prevStep}
-              className="rounded-xl border border-slate-200 bg-slate-100 px-6 py-4 font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-white/70"
+              aria-label="Back"
+              className="flex size-11 min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 px-4 py-4 font-semibold text-slate-600 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 dark:border-white/10 dark:bg-white/5 dark:text-white/70"
             >
               <ChevronLeft />
             </button>
@@ -1063,7 +1185,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <button
               type="button"
               onClick={nextStep}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-b from-blue-500 to-blue-700 py-4 text-lg font-bold text-white shadow-lg shadow-blue-500/20 ring-1 ring-white/10 dark:shadow-blue-900/20"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-b from-blue-500 to-blue-700 py-4 text-lg font-bold text-white shadow-lg shadow-blue-500/20 ring-1 ring-white/10 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 dark:shadow-blue-900/20"
             >
               Next Step <ChevronRight size={20} />
             </button>
@@ -1071,7 +1193,8 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <form
               action={formAction}
               className="flex-1"
-              onSubmit={() => {
+              onSubmit={(event) => {
+                if (!guardPreviewSubmit(event)) return;
                 onGenerateStart();
                 trackCtaClick("generate_receipt");
               }}
@@ -1079,7 +1202,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
               <button
                 type="submit"
                 disabled={pending || generateLocked}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-4 text-lg font-bold text-white shadow-lg ring-1 ring-black/5 disabled:opacity-60 disabled:cursor-not-allowed dark:bg-white dark:text-[#071427]"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-4 text-lg font-bold text-white shadow-lg ring-1 ring-black/5 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-60 disabled:cursor-not-allowed dark:bg-white dark:text-[#071427]"
               >
                 {pending || generateLocked ? (
                   <>
@@ -1097,10 +1220,11 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (!guardPreviewSubmit()) return;
                 trackCtaClick("save_download");
                 onGuestSave();
               }}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 py-4 text-lg font-bold text-slate-700 ring-1 ring-slate-200 dark:border-white/10 dark:bg-white/5 dark:text-white/80"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 py-4 text-lg font-bold text-slate-700 ring-1 ring-slate-200 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 dark:border-white/10 dark:bg-white/5 dark:text-white/80"
             >
               {guestSaved ? (
                 <>

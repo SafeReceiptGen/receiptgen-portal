@@ -33,6 +33,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { QueryErrorPanel } from "@/components/dashboard/query-error-panel";
 import {
   Popover,
   PopoverContent,
@@ -78,7 +79,7 @@ export function ReportsClient() {
     return { from: new Date(fromParam), to: new Date(toParam) };
   }, [fromParam, toParam]);
 
-  const { data, isPending, isError } = useQuery(
+  const { data, isPending, isError, error, refetch } = useQuery(
     reportSummaryQueryOptions(queryParams),
   );
 
@@ -198,14 +199,14 @@ export function ReportsClient() {
           <Skeleton className="h-[250px] w-full rounded-xl" />
         </>
       ) : isError ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Could not load report</CardTitle>
-            <CardDescription>
-              Check your connection and try again.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <QueryErrorPanel
+          title="Could not load report"
+          error={error}
+          fallback="Could not load this report. Try again."
+          onRetry={() => {
+            void refetch();
+          }}
+        />
       ) : (
         <>
           <p className="text-sm font-medium">{insight}</p>

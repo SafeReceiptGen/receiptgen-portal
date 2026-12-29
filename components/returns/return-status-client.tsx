@@ -125,7 +125,7 @@ export default function ReturnStatusClient({
           <div className="flex items-center gap-2">
             <Image
               src="/logo.jpg"
-              alt="SafeReceipt Logo"
+              alt="SafeReceipts Logo"
               width={20}
               height={20}
               className="rounded"

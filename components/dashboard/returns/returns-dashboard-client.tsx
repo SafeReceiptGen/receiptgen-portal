@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { parseAsString, useQueryState } from "nuqs";
 import { returnsApi } from "@/lib/api";
 import {
   returnDetailQueryOptions,
@@ -763,7 +764,15 @@ function ReturnDetailBody({
 
 export function ReturnsDashboardClient() {
   const queryClient = useQueryClient();
-  const [mainTab, setMainTab] = useState<"pending" | "all">("pending");
+  const [pendingReviewParam, setPendingReviewParam] = useQueryState(
+    "pending_review",
+    parseAsString,
+  );
+  const mainTab: "pending" | "all" =
+    pendingReviewParam === "false" ? "all" : "pending";
+  const setMainTab = (tab: "pending" | "all") => {
+    void setPendingReviewParam(tab === "all" ? "false" : "true");
+  };
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -1350,33 +1359,68 @@ function ReturnsTable({
   }
 
   return (
-    <div className="rounded-xl border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Return #</TableHead>
-            <TableHead>Store</TableHead>
-            <TableHead>Customer</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Reason</TableHead>
-            <TableHead>Items / media</TableHead>
-            <TableHead>Submitted</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => {
-            const id = (row.returnRequest as { id?: string }).id ?? "";
-            return (
-              <ReturnRowCells
-                key={id}
-                row={row}
-                onReview={onReview}
-              />
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
+    <>
+      <div className="space-y-3 md:hidden">
+        {rows.map((row) => {
+          const rr = row.returnRequest as {
+            id?: string;
+            returnNumber?: string;
+            status?: string;
+            refundType?: string;
+          };
+          const customer = row.customer as { name?: string; email?: string } | null;
+          const id = rr.id ?? "";
+          return (
+            <button
+              key={id || rr.returnNumber}
+              type="button"
+              disabled={!id}
+              onClick={() => id && onReview(id)}
+              className="flex min-h-11 w-full flex-col gap-2 rounded-2xl border bg-card px-4 py-3 text-left disabled:opacity-60"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 truncate font-medium">
+                  {rr.returnNumber ?? "—"}
+                </p>
+                <Badge variant="secondary">
+                  {formatStatusLabel(rr.status ?? "", rr.refundType)}
+                </Badge>
+              </div>
+              <p className="truncate text-sm text-muted-foreground">
+                {customer?.name ?? customer?.email ?? "—"}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+      <div className="hidden rounded-xl border md:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Return #</TableHead>
+              <TableHead>Store</TableHead>
+              <TableHead>Customer</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Reason</TableHead>
+              <TableHead>Items / media</TableHead>
+              <TableHead>Submitted</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => {
+              const id = (row.returnRequest as { id?: string }).id ?? "";
+              return (
+                <ReturnRowCells
+                  key={id}
+                  row={row}
+                  onReview={onReview}
+                />
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 }

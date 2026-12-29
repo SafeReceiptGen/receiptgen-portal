@@ -15,7 +15,7 @@ export const SolutionSection: React.FC = () => {
         </h2>
 
         <p className="mx-auto mb-20 max-w-3xl text-center text-xl leading-relaxed text-white/80 md:text-2xl">
-          SafeReceipt lets retailers create a digital proof of purchase customers can easily access on their phone.
+          SafeReceipts lets retailers create a digital proof of purchase customers can easily access on their phone.
         </p>
 
         <div className="mx-auto max-w-4xl">

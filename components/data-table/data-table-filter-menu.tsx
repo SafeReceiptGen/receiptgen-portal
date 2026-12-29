@@ -72,7 +72,7 @@ export function DataTableFilterMenu<TData>({
     return table
       .getAllColumns()
       .filter((column) => column.columnDef.enableColumnFilter);
-  }, [table]);
+  }, [table, table.options.columns]);
 
   const [open, setOpen] = React.useState(false);
   const [selectedColumn, setSelectedColumn] =

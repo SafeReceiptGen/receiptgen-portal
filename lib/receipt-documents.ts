@@ -64,7 +64,7 @@ export function receiptDocumentFilename(
   receiptNumber: string,
   kind: ReceiptDocumentKind,
 ): string {
-  const base = `SafeReceipt-${receiptNumber}`;
+  const base = `SafeReceipts-${receiptNumber}`;
   switch (kind) {
     case "original":
       return `${base}-Original.pdf`;
@@ -83,7 +83,7 @@ export function receiptDocumentImageFilename(
   receiptNumber: string,
   kind: ReceiptDocumentKind,
 ): string {
-  const base = `SafeReceipt-${receiptNumber}`;
+  const base = `SafeReceipts-${receiptNumber}`;
   switch (kind) {
     case "original":
       return `${base}-Original.png`;

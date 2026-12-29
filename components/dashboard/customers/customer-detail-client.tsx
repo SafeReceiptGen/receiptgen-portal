@@ -16,13 +16,13 @@ import {
 import { CustomerFormDialog } from "@/components/dashboard/customers/customer-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { QueryErrorPanel } from "@/components/dashboard/query-error-panel";
 
 export function CustomerDetailClient({ customerId }: { customerId: string }) {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
-  const { data: customer, isPending, isError, isFetching } = useQuery(
-    customerDetailQueryOptions(customerId),
-  );
+  const { data: customer, isPending, isError, error, isFetching, refetch } =
+    useQuery(customerDetailQueryOptions(customerId));
 
   const updateCustomer = useMutation({
     mutationFn: (values: { name: string; phone: string }) =>
@@ -48,7 +48,18 @@ export function CustomerDetailClient({ customerId }: { customerId: string }) {
   }
 
   if (isError) {
-    throw new Error("Failed to load customer");
+    return (
+      <div className="mx-auto w-full max-w-5xl flex-1 p-8 pt-6">
+        <QueryErrorPanel
+          title="Could not load customer"
+          error={error}
+          fallback="Could not load this customer. Try again."
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      </div>
+    );
   }
 
   if (!isPending && !isFetching && !customer) {
@@ -148,23 +159,25 @@ export function CustomerDetailClient({ customerId }: { customerId: string }) {
         ) : (
           <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-white/10 dark:border-white/10">
             {customer.receipts.slice(0, 8).map((receipt) => (
-              <li
-                key={receipt.id}
-                className="flex items-center justify-between px-4 py-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium">{receipt.receiptNumber}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {new Date(receipt.date).toLocaleDateString("en-GB", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                    })}
+              <li key={receipt.id}>
+                <Link
+                  href={`/dashboard/receipts?receiptId=${receipt.id}`}
+                  className="flex min-h-11 items-center justify-between px-4 py-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{receipt.receiptNumber}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(receipt.date).toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </p>
+                  </div>
+                  <p className="shrink-0 tabular-nums font-medium">
+                    {formatCurrency(Number(receipt.total), receipt.currency)}
                   </p>
-                </div>
-                <p className="tabular-nums font-medium">
-                  {formatCurrency(Number(receipt.total), receipt.currency)}
-                </p>
+                </Link>
               </li>
             ))}
           </ul>
