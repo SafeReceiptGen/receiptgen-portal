@@ -24,7 +24,7 @@ export function ReceiptFormTrigger({
         expand();
       }}
       className={cn(
-        "rounded-full bg-primary px-6 py-3 font-semibold text-white ring-1 ring-black/10 transition-colors hover:bg-[#10365F]",
+        "rounded-full bg-primary px-6 py-3 font-semibold text-white ring-1 ring-black/10 transition-transform duration-150 hover:bg-[#10365F] active:scale-[0.97] motion-reduce:active:scale-100",
         className,
       )}
     >

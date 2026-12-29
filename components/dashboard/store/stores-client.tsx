@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { storesQueryOptions } from "@/lib/queries/stores";
 import { StoreCard } from "./store-card";
 import { Button } from "@/components/ui/button";
-import { Plus, RotateCcw, Store as StoreIcon } from "lucide-react";
+import { Plus, Store as StoreIcon } from "lucide-react";
 import Link from "next/link";
 import {
   Empty,
@@ -14,9 +14,10 @@ import {
   EmptyMedia,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { QueryErrorPanel } from "@/components/dashboard/query-error-panel";
 
 export function StoresClient() {
-  const { data, isPending, isError, refetch } = useQuery(storesQueryOptions);
+  const { data, isPending, isError, error, refetch } = useQuery(storesQueryOptions);
 
   // Normalize data to handle both array and object shapes returned from backend
   const storesList = Array.isArray(data) ? data : [];
@@ -45,7 +46,14 @@ export function StoresClient() {
       {isPending ? (
         <StoresGridSkeleton />
       ) : isError ? (
-        <StoresError onRetry={() => refetch()} />
+        <QueryErrorPanel
+          title="Could not load stores"
+          error={error}
+          fallback="Could not load stores. Try again."
+          onRetry={() => {
+            void refetch();
+          }}
+        />
       ) : storesList.length === 0 ? (
         <StoresEmpty />
       ) : (
@@ -71,25 +79,6 @@ function StoresGridSkeleton() {
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-function StoresError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="flex flex-col items-center justify-center p-12 border border-destructive/20 bg-destructive/5 rounded-2xl">
-      <div className="p-4 rounded-full bg-destructive/10 text-destructive mb-4">
-        <StoreIcon className="w-8 h-8" />
-      </div>
-      <h3 className="text-lg font-semibold mb-2">Failed to load stores</h3>
-      <p className="text-muted-foreground text-center mb-6 max-w-md">
-        There was an error communicating with the server. Please check your
-        connection and try again.
-      </p>
-      <Button variant="outline" onClick={onRetry} className="gap-2">
-        <RotateCcw className="w-4 h-4" />
-        Retry
-      </Button>
     </div>
   );
 }

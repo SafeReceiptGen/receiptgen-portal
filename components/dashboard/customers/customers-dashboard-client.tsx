@@ -186,6 +186,31 @@ export function CustomersDashboardClient() {
             </Empty>
           ) : (
             <>
+              <div className="space-y-3 md:hidden">
+                {customers.map((customer) => (
+                  <button
+                    key={customer.id}
+                    type="button"
+                    onClick={() =>
+                      router.push(`/dashboard/customers/${customer.id}`)
+                    }
+                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 text-left"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">
+                        {customer.name?.trim() || "Unnamed customer"}
+                      </p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {customer.phone || "—"}
+                      </p>
+                    </div>
+                    <p className="shrink-0 tabular-nums text-sm font-medium">
+                      {formatLoyaltyPoints(customer.pointsBalance)}
+                    </p>
+                  </button>
+                ))}
+              </div>
+              <div className="hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -224,6 +249,7 @@ export function CustomersDashboardClient() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
 
               <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
                 <p>
@@ -277,7 +303,10 @@ function CustomersTableSkeleton() {
   return (
     <div className="space-y-3">
       {Array.from({ length: 6 }).map((_, index) => (
-        <Skeleton key={index} className="h-10 w-full rounded-lg" />
+        <Skeleton
+          key={index}
+          className="h-[72px] w-full rounded-2xl md:h-10 md:rounded-lg"
+        />
       ))}
     </div>
   );

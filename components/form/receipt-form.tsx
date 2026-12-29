@@ -49,6 +49,10 @@ import { CustomerPicker } from "./customer-picker";
 import { RedeemRewardControl } from "./redeem-reward-control";
 import { draftPayableTotal } from "@/lib/loyalty-redeem";
 import { StorePickerStatus } from "./store-picker-status";
+import {
+  fieldErrorMessage,
+  receiptErrorTarget,
+} from "@/lib/receipt-field-errors";
 
 interface ReceiptFormProps {
   data: ReceiptData;
@@ -110,6 +114,21 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [moneyDrafts, setMoneyDrafts] = useState<Record<string, string>>({});
   const { isExiting, isOpening } = useExpandableScreen();
+  const fieldErrors = actionState?.errors;
+  const generateError =
+    actionState && !actionState.success
+      ? receiptErrorTarget(actionState)
+      : null;
+  const generateErrorKey = generateError
+    ? `${generateError.tab}:${generateError.message}`
+    : null;
+  const [handledGenerateErrorKey, setHandledGenerateErrorKey] = useState<
+    string | null
+  >(null);
+  if (generateErrorKey !== handledGenerateErrorKey) {
+    setHandledGenerateErrorKey(generateErrorKey);
+    if (generateError) setActiveTab(generateError.tab);
+  }
   
   const selectedStore = userStores.find(s => s.id === data.storeId);
   const savedProducts = selectedStore?.storeCatalog || [];
@@ -408,6 +427,7 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                           ? data.storeId
                           : ""
                       }
+                      aria-invalid={generateError?.field === "storeId"}
                       onChange={(e) => {
                         const selected = userStores.find(
                           (s) => s.id === e.target.value,
@@ -449,6 +469,9 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                       className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40"
                     />
                   </div>
+                  {generateError?.field === "storeId" ? (
+                    <p className="text-xs text-destructive">{generateError.message}</p>
+                  ) : null}
                   <p className="text-[10px] text-slate-400 dark:text-white/35">
                     Or edit the fields below to override.
                   </p>
@@ -528,8 +551,19 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                   value={data.customerName || ""}
                   onChange={(e) => handleChange("customerName", e.target.value)}
                   placeholder="e.g. Emma Doe"
+                  aria-invalid={Boolean(
+                    fieldErrorMessage(fieldErrors, "customerName") ||
+                      generateError?.field === "customerName",
+                  )}
                   className="w-full bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus-visible:ring-blue-400 focus-visible:ring-offset-0 focus-visible:border-blue-400 dark:bg-white/5 dark:border-white/10 dark:text-white dark:placeholder:text-white/20"
                 />
+                {fieldErrorMessage(fieldErrors, "customerName") ||
+                generateError?.field === "customerName" ? (
+                  <p className="text-xs text-destructive">
+                    {fieldErrorMessage(fieldErrors, "customerName") ||
+                      generateError?.message}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">
@@ -543,8 +577,19 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                     handleChange("customerPhone", e.target.value)
                   }
                   placeholder="e.g. +233 24 444 4444"
+                  aria-invalid={Boolean(
+                    fieldErrorMessage(fieldErrors, "customerPhone") ||
+                      generateError?.field === "customerPhone",
+                  )}
                   className="w-full bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus-visible:ring-blue-400 focus-visible:ring-offset-0 focus-visible:border-blue-400 dark:bg-white/5 dark:border-white/10 dark:text-white dark:placeholder:text-white/20"
                 />
+                {fieldErrorMessage(fieldErrors, "customerPhone") ||
+                generateError?.field === "customerPhone" ? (
+                  <p className="text-xs text-destructive">
+                    {fieldErrorMessage(fieldErrors, "customerPhone") ||
+                      generateError?.message}
+                  </p>
+                ) : null}
               </div>
 
               <RedeemRewardControl
@@ -778,13 +823,15 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
               {data.items.map((item) => (
                 <div
                   key={item.id}
-                  className={`group relative rounded-xl border border-slate-200 bg-slate-50 p-4 transition-colors hover:border-slate-300 dark:border-white/10 dark:bg-white/4 dark:hover:border-white/15 ${!isExiting && !isOpening ? "animate-in fade-in slide-in-from-bottom-2" : ""}`}
+                  className={`group relative rounded-xl border border-slate-200 bg-slate-50 p-4 pr-12 transition-colors hover:border-slate-300 dark:border-white/10 dark:bg-white/4 dark:hover:border-white/15 ${!isExiting && !isOpening ? "animate-in fade-in slide-in-from-bottom-2" : ""}`}
                 >
                   <button
+                    type="button"
                     onClick={() => removeItem(item.id)}
-                    className="absolute top-2 right-2 rounded-md p-1 opacity-0 transition-all group-hover:opacity-100 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10 dark:text-white/45 dark:hover:text-red-300"
+                    aria-label="Remove item"
+                    className="absolute top-1 right-1 flex size-11 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10 dark:text-white/45 dark:hover:text-red-300"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={16} />
                   </button>
                   <div className="grid grid-cols-1 gap-3">
                     <input
@@ -980,6 +1027,9 @@ export const ReceiptForm: React.FC<ReceiptFormProps> = ({
                 </p>
               </div>
             )}
+            {generateError?.tab === "items" ? (
+              <p className="text-xs text-destructive">{generateError.message}</p>
+            ) : null}
           </div>
         </TabsContent>
 

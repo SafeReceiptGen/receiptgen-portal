@@ -50,6 +50,11 @@ import {
   validateReceiptDraftStep,
   type ReceiptDraftStep,
 } from "@/lib/receipt-draft-validation";
+import {
+  fieldErrorMessage,
+  mobileStepForTab,
+  receiptErrorTarget,
+} from "@/lib/receipt-field-errors";
 
 interface MobileWizardProps {
   data: ReceiptData;
@@ -119,6 +124,24 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
 }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
+  const fieldErrors = actionState.errors;
+  const generateError =
+    !actionState.success && actionState.message
+      ? receiptErrorTarget(actionState)
+      : null;
+  const generateErrorKey = generateError
+    ? `${generateError.tab}:${generateError.message}`
+    : null;
+  const [handledGenerateErrorKey, setHandledGenerateErrorKey] = useState<
+    string | null
+  >(null);
+  if (generateErrorKey !== handledGenerateErrorKey) {
+    setHandledGenerateErrorKey(generateErrorKey);
+    if (generateError) {
+      setCurrentStep(mobileStepForTab(generateError.tab));
+      setStepError(generateError.message);
+    }
+  }
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [moneyDrafts, setMoneyDrafts] = useState<Record<string, string>>({});
   const { isExiting, isOpening } = useExpandableScreen();
@@ -403,10 +426,10 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
   return (
     <div className="flex w-full md:hidden flex-col h-full min-h-0 overflow-hidden">
       {/* Step Progress Header */}
-      <div className="shrink-0 border-b border-slate-200 bg-white/80 px-6 pt-6 pb-3 backdrop-blur dark:border-white/10 dark:bg-[#061124]/80">
+      <div className="shrink-0 border-b border-slate-200 bg-white/80 px-6 pt-6 pb-3 pr-16 backdrop-blur dark:border-white/10 dark:bg-[#061124]/80">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
-            SafeReceipt
+            SafeReceipts
           </h1>
           <span className="text-xs font-mono text-slate-500 dark:text-white/50">
             Step {currentStep + 1}/{STEPS.length}
@@ -416,12 +439,12 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
           {STEPS.map((step, idx) => (
             <div
               key={step.id}
-              className={`h-full rounded-full flex-1 transition-all duration-300 ${idx <= currentStep ? "bg-blue-500" : "bg-slate-200 dark:bg-white/10"}`}
+              className={`h-full rounded-full flex-1 transition-all duration-150 motion-reduce:transition-none ${idx <= currentStep ? "bg-blue-500" : "bg-slate-200 dark:bg-white/10"}`}
             />
           ))}
         </div>
         <div className="mt-4 flex justify-between items-center">
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight animate-in slide-in-from-left-2 duration-300 key={currentStep} dark:text-white">
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight animate-in fade-in duration-150 motion-reduce:animate-none dark:text-white">
             {STEPS[currentStep].title}
           </h2>
         </div>
@@ -431,7 +454,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-6">
         {currentStep === 0 && (
           <div
-            className={`space-y-6 ${!isExiting && !isOpening ? "animate-in slide-in-from-right fade-in duration-300" : ""}`}
+            className={`space-y-6 ${!isExiting && !isOpening ? "animate-in fade-in duration-150 motion-reduce:animate-none" : ""}`}
           >
             {/* Store picker — authenticated users */}
             {isAuthenticated && (
@@ -501,6 +524,9 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                       className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/40"
                     />
                   </div>
+                ) : null}
+                {generateError?.field === "storeId" ? (
+                  <p className="text-xs text-destructive">{generateError.message}</p>
                 ) : null}
               </div>
             )}
@@ -575,8 +601,19 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                 value={data.customerName || ""}
                 onChange={(e) => handleChange("customerName", e.target.value)}
                 placeholder="e.g. Emma Doe"
+                aria-invalid={Boolean(
+                  fieldErrorMessage(fieldErrors, "customerName") ||
+                    generateError?.field === "customerName",
+                )}
                 className="w-full rounded-xl bg-slate-50 border-slate-200 p-4 text-lg text-slate-900 placeholder:text-slate-400 focus-visible:ring-blue-400 focus-visible:ring-offset-0 focus-visible:border-blue-400 dark:bg-white/5 dark:border-white/10 dark:text-white dark:placeholder:text-white/35"
               />
+              {fieldErrorMessage(fieldErrors, "customerName") ||
+              generateError?.field === "customerName" ? (
+                <p className="text-xs text-destructive">
+                  {fieldErrorMessage(fieldErrors, "customerName") ||
+                    generateError?.message}
+                </p>
+              ) : null}
             </div>
             <div className="space-y-2">
               <Label className="text-sm text-slate-600 dark:text-white/70">
@@ -589,8 +626,19 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                   handleChange("customerPhone", e.target.value)
                 }
                 placeholder="e.g. +233 24 444 4444"
+                aria-invalid={Boolean(
+                  fieldErrorMessage(fieldErrors, "customerPhone") ||
+                    generateError?.field === "customerPhone",
+                )}
                 className="w-full rounded-xl bg-slate-50 border-slate-200 p-4 text-lg text-slate-900 placeholder:text-slate-400 focus-visible:ring-blue-400 focus-visible:ring-offset-0 focus-visible:border-blue-400 dark:bg-white/5 dark:border-white/10 dark:text-white dark:placeholder:text-white/35"
               />
+              {fieldErrorMessage(fieldErrors, "customerPhone") ||
+              generateError?.field === "customerPhone" ? (
+                <p className="text-xs text-destructive">
+                  {fieldErrorMessage(fieldErrors, "customerPhone") ||
+                    generateError?.message}
+                </p>
+              ) : null}
             </div>
             <RedeemRewardControl
               data={data}
@@ -743,7 +791,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
 
         {currentStep === 1 && (
           <div
-            className={`space-y-5 ${!isExiting && !isOpening ? "animate-in slide-in-from-right fade-in duration-300" : ""}`}
+            className={`space-y-5 ${!isExiting && !isOpening ? "animate-in fade-in duration-150 motion-reduce:animate-none" : ""}`}
           >
             {/* ── Saved Products Strip ───────────────────────────────── */}
             {isAuthenticated && data.storeId && (
@@ -782,6 +830,9 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                   Add at least one product before continuing.
                 </p>
               </div>
+            ) : null}
+            {generateError?.tab === "items" ? (
+              <p className="text-xs text-destructive">{generateError.message}</p>
             ) : null}
 
             {/* ── Added Items ────────────────────────────────────────── */}
@@ -984,7 +1035,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
 
         {currentStep === 2 && (
           <div
-            className={`space-y-6 ${!isExiting && !isOpening ? "animate-in slide-in-from-right fade-in duration-300" : ""}`}
+            className={`space-y-6 ${!isExiting && !isOpening ? "animate-in fade-in duration-150 motion-reduce:animate-none" : ""}`}
           >
             {isPolicyDisabled && (
               <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700 flex gap-3 items-start dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-400">
@@ -1097,6 +1148,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
               data={data}
               ref={ref}
               draft
+              isAuthenticated={isAuthenticated}
               showQr={
                 isAuthenticated &&
                 !!(data.qrCodeToken?.trim() || data.qrUrl?.trim())
@@ -1123,7 +1175,8 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <button
               type="button"
               onClick={prevStep}
-              className="rounded-xl border border-slate-200 bg-slate-100 px-6 py-4 font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-white/70"
+              aria-label="Back"
+              className="flex size-11 min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 px-4 py-4 font-semibold text-slate-600 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 dark:border-white/10 dark:bg-white/5 dark:text-white/70"
             >
               <ChevronLeft />
             </button>
@@ -1132,7 +1185,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
             <button
               type="button"
               onClick={nextStep}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-b from-blue-500 to-blue-700 py-4 text-lg font-bold text-white shadow-lg shadow-blue-500/20 ring-1 ring-white/10 dark:shadow-blue-900/20"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-b from-blue-500 to-blue-700 py-4 text-lg font-bold text-white shadow-lg shadow-blue-500/20 ring-1 ring-white/10 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 dark:shadow-blue-900/20"
             >
               Next Step <ChevronRight size={20} />
             </button>
@@ -1149,7 +1202,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
               <button
                 type="submit"
                 disabled={pending || generateLocked}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-4 text-lg font-bold text-white shadow-lg ring-1 ring-black/5 disabled:opacity-60 disabled:cursor-not-allowed dark:bg-white dark:text-[#071427]"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-4 text-lg font-bold text-white shadow-lg ring-1 ring-black/5 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-60 disabled:cursor-not-allowed dark:bg-white dark:text-[#071427]"
               >
                 {pending || generateLocked ? (
                   <>
@@ -1171,7 +1224,7 @@ export const MobileWizard: React.FC<MobileWizardProps> = ({
                 trackCtaClick("save_download");
                 onGuestSave();
               }}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 py-4 text-lg font-bold text-slate-700 ring-1 ring-slate-200 dark:border-white/10 dark:bg-white/5 dark:text-white/80"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 py-4 text-lg font-bold text-slate-700 ring-1 ring-slate-200 transition-transform duration-150 active:scale-[0.97] motion-reduce:active:scale-100 dark:border-white/10 dark:bg-white/5 dark:text-white/80"
             >
               {guestSaved ? (
                 <>

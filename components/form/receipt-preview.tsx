@@ -12,6 +12,7 @@ interface ReceiptPreviewProps {
   showQr?: boolean;
   /** Builder preview: hide Paid in Full until the draft has items. */
   draft?: boolean;
+  isAuthenticated?: boolean;
 }
 
 export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
@@ -19,6 +20,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   ref,
   showQr = false,
   draft = false,
+  isAuthenticated = false,
 }) => {
   const model = useMemo(() => receiptDataToCardModel(data), [data]);
 
@@ -57,9 +59,19 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             ))}
           </div>
           <p className="text-center text-[8px] font-medium uppercase leading-tight tracking-wide text-slate-400">
-            QR on
-            <br />
-            sign in
+            {isAuthenticated ? (
+              <>
+                QR appears
+                <br />
+                after you generate
+              </>
+            ) : (
+              <>
+                QR on
+                <br />
+                sign in
+              </>
+            )}
           </p>
         </div>
       )}

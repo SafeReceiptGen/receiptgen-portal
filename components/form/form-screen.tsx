@@ -7,7 +7,14 @@ import {
 import { ReceiptCent, Loader2, LogIn, Save } from "lucide-react";
 import { ReceiptPreview } from "./receipt-preview";
 import { INITIAL_RECEIPT_DATA, ReceiptData } from "@/types";
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import { retailerQueryOptions } from "@/lib/queries/retailer";
 import { ReceiptForm } from "./receipt-form";
@@ -28,6 +35,18 @@ import { trackCtaClick } from "@/lib/analytics";
 const LS_KEY = "sr_drafts";
 const MAX_DRAFTS = 20;
 const RECEIPT_IDEMPOTENCY_STORAGE_KEY = "sr_receipt_idempotency_key";
+
+function subscribeToNothing() {
+  return () => {};
+}
+
+function getClientMountedSnapshot() {
+  return true;
+}
+
+function getServerMountedSnapshot() {
+  return false;
+}
 
 function readStoredReceiptKey(): string | null {
   try {
@@ -75,27 +94,43 @@ export default function ReceiptFormScreen({
   isAuthenticated,
   layoutId = "cta-card",
   showTrigger = true,
+  presentation = "overlay",
+  initialDate,
   children,
 }: {
   isAuthenticated: boolean;
   layoutId?: string;
   showTrigger?: boolean;
+  presentation?: "overlay" | "page";
+  initialDate?: string;
   children?: ReactNode;
 }) {
-  const [data, setData] = useState<ReceiptData>(INITIAL_RECEIPT_DATA);
+  const [data, setData] = useState<ReceiptData>(() => ({
+    ...INITIAL_RECEIPT_DATA,
+    date: initialDate ?? INITIAL_RECEIPT_DATA.date,
+  }));
   const [showConversionDialog, setShowConversionDialog] = useState(false);
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string>("");
   const [guestSaved, setGuestSaved] = useState(false);
   const receiptRef = useRef<HTMLDivElement>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
   const [generateLocked, setGenerateLocked] = useState(false);
+  const hasMounted = useSyncExternalStore(
+    subscribeToNothing,
+    getClientMountedSnapshot,
+    getServerMountedSnapshot,
+  );
 
   const {
     stores,
-    isLoading: storesLoading,
+    isLoading: storesQueryLoading,
     isError: storesError,
     refetch: refetchStores,
   } = useStores(isAuthenticated);
+  // Query cache can differ between SSR and the first client render.
+  // Keep the store picker on the loading state until after mount.
+  const storesLoading = !hasMounted || storesQueryLoading;
+  const userStores = hasMounted ? stores : [];
   const onRetryStores = () => {
     void refetchStores();
   };
@@ -266,7 +301,7 @@ export default function ReceiptFormScreen({
       <button
         type="submit"
         disabled={generating}
-        className="group w-full flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-b from-blue-600 to-blue-700 py-2.5 text-sm font-semibold text-white shadow-[0_18px_45px_rgba(37,99,235,0.28)] ring-1 ring-black/5 transition-all hover:from-blue-500 hover:to-blue-700 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed dark:from-blue-500 dark:ring-white/10 dark:hover:from-blue-400"
+        className="group w-full flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-b from-blue-600 to-blue-700 py-2.5 text-sm font-semibold text-white shadow-[0_18px_45px_rgba(37,99,235,0.28)] ring-1 ring-black/5 transition-transform duration-150 hover:from-blue-500 hover:to-blue-700 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-60 disabled:cursor-not-allowed dark:from-blue-500 dark:ring-white/10 dark:hover:from-blue-400"
       >
         {generating ? (
           <>
@@ -306,27 +341,7 @@ export default function ReceiptFormScreen({
   // JSX
   // ─────────────────────────────────────────────────────────────────────────
 
-  return (
-    <ExpandableScreen
-      layoutId={layoutId}
-      triggerRadius="100px"
-      contentRadius="24px"
-      animationDuration={0.3}
-    >
-      {children}
-      {showTrigger ? (
-        <ExpandableScreenTrigger
-          onOpen={() => trackCtaClick("create_receipt_open")}
-          className="rounded-full bg-primary px-6 py-3 font-semibold text-white  ring-1 ring-black/10 transition-colors hover:bg-[#10365F]"
-        >
-          Create Receipt
-        </ExpandableScreenTrigger>
-      ) : null}
-
-      <ExpandableScreenContent
-        className="bg-slate-50 text-slate-900 shadow-2xl ring-1 ring-slate-200 dark:bg-[#050B16] dark:text-white dark:ring-white/10"
-        closeButtonClassName="text-slate-500 bg-slate-100 hover:bg-slate-200 ring-1 ring-slate-200 backdrop-blur dark:text-white dark:bg-white/5 dark:hover:bg-white/10 dark:ring-white/10"
-      >
+  const builder = (
         <>
           {/* ── Mobile wizard ── */}
           <MobileWizard
@@ -341,7 +356,7 @@ export default function ReceiptFormScreen({
             isAuthenticated={isAuthenticated}
             onGuestSave={handleGuestSave}
             guestSaved={guestSaved}
-            userStores={stores}
+            userStores={userStores}
             storesLoading={storesLoading}
             storesError={storesError}
             onRetryStores={onRetryStores}
@@ -368,21 +383,18 @@ export default function ReceiptFormScreen({
                   <div className="flex items-center gap-2.5">
                     <Image
                       src="/logo.jpg"
-                      alt="SafeReceipt Logo"
+                      alt="SafeReceipts Logo"
                       width={24}
                       height={24}
                     />
                     <div className="leading-tight">
                       <div className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
-                        SafeReceipt
+                        SafeReceipts
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-white/60">
                         Receipt builder
                       </div>
                     </div>
-                  </div>
-                  <div className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200 dark:bg-white/5 dark:text-white/60 dark:ring-white/10">
-                    v0.1.0
                   </div>
                 </header>
 
@@ -398,7 +410,7 @@ export default function ReceiptFormScreen({
                     onChange={setData}
                     actionState={state}
                     isAuthenticated={isAuthenticated}
-                    userStores={stores}
+                    userStores={userStores}
                     storesLoading={storesLoading}
                     storesError={storesError}
                     onRetryStores={onRetryStores}
@@ -425,6 +437,7 @@ export default function ReceiptFormScreen({
                     data={data}
                     ref={receiptRef}
                     draft
+                    isAuthenticated={isAuthenticated}
                     showQr={
                       isAuthenticated &&
                       !!(data.qrCodeToken?.trim() || data.qrUrl?.trim())
@@ -441,10 +454,57 @@ export default function ReceiptFormScreen({
               imgUrl={generatedImageUrl}
               qrCodeToken={data.qrCodeToken?.trim() || undefined}
               receiptData={data}
-              storeCatalog={stores.find((s) => s.id === data.storeId)?.storeCatalog || []}
+              storeCatalog={userStores.find((s) => s.id === data.storeId)?.storeCatalog || []}
             />
           )}
         </>
+  );
+
+  if (presentation === "page") {
+    return (
+      <ExpandableScreen
+        defaultExpanded
+        lockScroll={false}
+        layoutId={layoutId}
+        animationDuration={0}
+      >
+        <div className="flex h-[calc(100dvh-var(--header-height))] min-h-[640px] flex-col bg-slate-50 text-slate-900 dark:bg-[#050B16] dark:text-white">
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-white/10">
+            <Link
+              href="/dashboard/receipts"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-white/70 dark:hover:text-white"
+            >
+              Back to receipts
+            </Link>
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden">{builder}</div>
+        </div>
+      </ExpandableScreen>
+    );
+  }
+
+  return (
+    <ExpandableScreen
+      layoutId={layoutId}
+      triggerRadius="100px"
+      contentRadius="24px"
+      animationDuration={0.3}
+    >
+      {children}
+      {showTrigger ? (
+        <ExpandableScreenTrigger
+          onOpen={() => trackCtaClick("create_receipt_open")}
+          className="rounded-full bg-primary px-6 py-3 font-semibold text-white  ring-1 ring-black/10 transition-colors hover:bg-[#10365F]"
+        >
+          Create Receipt
+        </ExpandableScreenTrigger>
+      ) : null}
+
+      <ExpandableScreenContent
+        className="bg-slate-50 text-slate-900 shadow-2xl ring-1 ring-slate-200 dark:bg-[#050B16] dark:text-white dark:ring-white/10"
+        closeButtonClassName="text-slate-500 bg-slate-100 hover:bg-slate-200 ring-1 ring-slate-200 backdrop-blur dark:text-white dark:bg-white/5 dark:hover:bg-white/10 dark:ring-white/10"
+      >
+        {builder}
       </ExpandableScreenContent>
     </ExpandableScreen>
   );

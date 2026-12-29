@@ -159,23 +159,25 @@ export function CustomerDetailClient({ customerId }: { customerId: string }) {
         ) : (
           <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-white/10 dark:border-white/10">
             {customer.receipts.slice(0, 8).map((receipt) => (
-              <li
-                key={receipt.id}
-                className="flex items-center justify-between px-4 py-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium">{receipt.receiptNumber}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {new Date(receipt.date).toLocaleDateString("en-GB", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                    })}
+              <li key={receipt.id}>
+                <Link
+                  href={`/dashboard/receipts?receiptId=${receipt.id}`}
+                  className="flex min-h-11 items-center justify-between px-4 py-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{receipt.receiptNumber}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(receipt.date).toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </p>
+                  </div>
+                  <p className="shrink-0 tabular-nums font-medium">
+                    {formatCurrency(Number(receipt.total), receipt.currency)}
                   </p>
-                </div>
-                <p className="tabular-nums font-medium">
-                  {formatCurrency(Number(receipt.total), receipt.currency)}
-                </p>
+                </Link>
               </li>
             ))}
           </ul>
